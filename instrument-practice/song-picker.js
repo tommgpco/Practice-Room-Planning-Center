@@ -1,6 +1,6 @@
 import { sampleSong } from './charts.js';
 
-export function setUpSongPicker(selectSong) {
+export function setUpSongPicker(selectSong,onDisconnect) {
   const get=id=>document.getElementById(id);
   const api=new URL('./api/planning-center/',import.meta.url);
   const auth=new URL('./auth/planning-center/',import.meta.url);
@@ -44,6 +44,7 @@ export function setUpSongPicker(selectSong) {
   }
 
   function resetConnection(message,failed=false) {
+    onDisconnect();
     ++connectionVersion;
     ++selectionVersion;
     ++loadVersion;

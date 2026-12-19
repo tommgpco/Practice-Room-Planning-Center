@@ -22,6 +22,7 @@ button:focus-visible { outline: 3px solid #a45a18; outline-offset: 3px; }
 .topbar,.lessonbar { display: flex; align-items: center; justify-content: space-between; gap: 21px; }
 .topbar { padding-bottom: 20px; border-bottom: 1px solid var(--rule); }
 .title p { margin: 0 0 2px; font-size: .79rem; font-weight: 690; text-transform: uppercase; letter-spacing: .095em; color: var(--muted); }
+.admin-link { display: inline-block; margin-top: .42rem; color: var(--pine); font-size: .88rem; text-underline-offset: .18em; }
 h1 { margin: 0; font: 500 clamp(2.1rem,4.6vw,3.55rem)/1.05 Georgia,serif; letter-spacing: -.052em; }
 .lessonbar { margin: 21px 0 15px; }
 .lessonbar h2 { margin: 0; font-size: clamp(1.12rem,2.25vw,1.58rem); letter-spacing: -.025em; line-height: 1.14; }
