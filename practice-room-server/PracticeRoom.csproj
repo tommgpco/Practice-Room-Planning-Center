@@ -6,6 +6,7 @@
     <UserSecretsId>PracticeRoom-PlanningCenter</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="MailKit" Version="5.1.1" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
   </ItemGroup>
   <ItemGroup>

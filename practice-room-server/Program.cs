@@ -33,8 +33,11 @@ HttpMessageHandler CreatePlanningCenterHandler() => testCatalog
 
 builder.Services.AddSingleton(settings);
 builder.Services.AddSingleton(new PracticeStore(PracticeActivity.DatabasePath(builder, testCatalog)));
+builder.Services.AddHostedService(services => new PracticeEmailJobs(services.GetRequiredService<PracticeStore>(),
+    testCatalog ? null : PracticeMailSettings.Read(builder.Configuration), services.GetRequiredService<ILogger<PracticeEmailJobs>>()));
 builder.Services.AddMemoryCache();
 builder.Services.AddAuthorization(PracticeActivity.ConfigureAuthorization);
+builder.Services.AddRateLimiter(options => PracticeFeedback.ConfigureRateLimit(options, origin));
 builder.Services.AddHttpClient<PlanningCenterClient>(client =>
 {
     client.BaseAddress = new Uri("https://api.planningcenteronline.com/");
@@ -138,7 +141,7 @@ app.Use(async (context, next) =>
             context.Request.Scheme = origin.Scheme;
     }
     if (context.Request.Path.StartsWithSegments("/api/planning-center") || context.Request.Path.StartsWithSegments("/api/practice") ||
-        context.Request.Path.StartsWithSegments("/admin"))
+        context.Request.Path.StartsWithSegments("/api/feedback") || context.Request.Path.StartsWithSegments("/admin"))
         context.Response.Headers.CacheControl = "no-store";
     if (context.Request.Path.StartsWithSegments("/admin"))
         context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'";
@@ -150,6 +153,7 @@ staticTypes.Mappings[".glb"] = "model/gltf-binary";
 app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = staticTypes });
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 if (testCatalog)
     app.MapGet(testAuthorizationPath, (HttpRequest request) => PlanningCenterTestCatalog.Authorize(request, callbackPath));
@@ -184,6 +188,7 @@ api.MapGet("/songs/{songId:long:min(1)}/arrangements/{arrangementId:long:min(1)}
         ReadPlanningCenter(context, cache, session => client.ReadArrangement(session, songId, arrangementId, context.RequestAborted)));
 
 PracticeActivity.MapEndpoints(app, origin);
+PracticeFeedback.MapEndpoints(app, origin);
 app.Run();
 
 async Task<IResult> ReadPlanningCenter<T>(HttpContext context, IMemoryCache cache, Func<PlanningCenterSession, Task<T>> query)

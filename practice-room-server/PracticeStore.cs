@@ -8,10 +8,11 @@ internal sealed record ProgressEntry(long At, string AccountKey, string Name, st
     string Instrument, string? Tuning, string? Target, string? Song, string? Arrangement);
 internal sealed record FeatureUsage(string Feature, string Instrument, long Users, long ActiveSeconds);
 internal sealed record PracticeTotals(long Users, long ActiveSeconds, long Chords, long SongsStarted, long SongsFinished);
+internal sealed record PracticeUsage(PracticeTotals Totals, List<FeatureUsage> Features);
 internal sealed record PracticeOverview(PracticeTotals Totals, List<FeatureUsage> Usage,
     List<ErrorEntry> Errors, List<ProgressEntry> Progress);
 
-internal sealed class PracticeStore(string path)
+internal sealed partial class PracticeStore(string path)
 {
     public const int PageSize = 50;
     private readonly string _connectionString = new SqliteConnectionStringBuilder
@@ -59,6 +60,24 @@ internal sealed class PracticeStore(string path)
                 stack TEXT
             );
             CREATE INDEX IF NOT EXISTS ix_error_logs_recent ON error_logs (at DESC, id DESC);
+
+            CREATE TABLE IF NOT EXISTS scheduled_jobs (
+                name TEXT PRIMARY KEY NOT NULL,
+                last_run INTEGER NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS email_outbox (
+                id TEXT PRIMARY KEY NOT NULL,
+                kind TEXT NOT NULL,
+                subject TEXT NOT NULL,
+                body TEXT,
+                reply_to TEXT,
+                next_attempt INTEGER NOT NULL,
+                attempts INTEGER NOT NULL DEFAULT 0,
+                lease_until INTEGER NOT NULL DEFAULT 0,
+                lease_token TEXT,
+                sent_at INTEGER
+            );
+            CREATE INDEX IF NOT EXISTS ix_email_outbox_due ON email_outbox (next_attempt) WHERE sent_at IS NULL;
             """;
         command.ExecuteNonQuery();
     }
@@ -110,19 +129,10 @@ internal sealed class PracticeStore(string path)
     {
         using var connection = Open();
         using var transaction = connection.BeginTransaction(deferred: true);
+        var usage = ReadUsage(connection, transaction, since, long.MaxValue);
         using var command = connection.CreateCommand();
         command.Transaction = transaction;
         command.CommandText = """
-            SELECT COUNT(DISTINCT account_key), COALESCE(SUM(active_seconds), 0),
-                COUNT(CASE WHEN kind = 'chord-verified' THEN 1 END),
-                COUNT(CASE WHEN kind = 'song-started' THEN 1 END),
-                COUNT(CASE WHEN kind = 'song-finished' THEN 1 END)
-            FROM practice_events WHERE at >= $since;
-
-            SELECT feature, instrument, COUNT(DISTINCT account_key), SUM(active_seconds)
-            FROM practice_events WHERE at >= $since
-            GROUP BY feature, instrument ORDER BY SUM(active_seconds) DESC, feature, instrument;
-
             SELECT at, status, operation, source, trace_id, exception_type, stack
             FROM error_logs ORDER BY at DESC, id DESC LIMIT $limit OFFSET $errorOffset;
 
@@ -130,21 +140,13 @@ internal sealed class PracticeStore(string path)
             FROM practice_events WHERE kind <> 'activity'
             ORDER BY at DESC, id DESC LIMIT $limit OFFSET $progressOffset;
             """;
-        command.Parameters.AddWithValue("$since", since);
         command.Parameters.AddWithValue("$limit", PageSize + 1);
         command.Parameters.AddWithValue("$errorOffset", (long)(errorPage - 1) * PageSize);
         command.Parameters.AddWithValue("$progressOffset", (long)(progressPage - 1) * PageSize);
 
-        var usage = new List<FeatureUsage>();
         var errors = new List<ErrorEntry>();
         var progress = new List<ProgressEntry>();
         using var reader = command.ExecuteReader();
-        reader.Read();
-        var totals = new PracticeTotals(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4));
-        reader.NextResult();
-        while (reader.Read())
-            usage.Add(new FeatureUsage(reader.GetString(0), reader.GetString(1), reader.GetInt64(2), reader.GetInt64(3)));
-        reader.NextResult();
         while (reader.Read())
             errors.Add(new ErrorEntry(reader.GetInt64(0), reader.GetInt32(1), reader.GetString(2), reader.GetString(3),
                 reader.GetString(4), Optional(reader, 5), Optional(reader, 6)));
@@ -152,7 +154,34 @@ internal sealed class PracticeStore(string path)
         while (reader.Read())
             progress.Add(new ProgressEntry(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetString(3),
                 reader.GetString(4), reader.GetString(5), Optional(reader, 6), Optional(reader, 7), Optional(reader, 8), Optional(reader, 9)));
-        return new PracticeOverview(totals, usage, errors, progress);
+        return new PracticeOverview(usage.Totals, usage.Features, errors, progress);
+    }
+
+    private static PracticeUsage ReadUsage(SqliteConnection connection, SqliteTransaction transaction, long since, long until)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            SELECT COUNT(DISTINCT account_key), COALESCE(SUM(active_seconds), 0),
+                COUNT(CASE WHEN kind = 'chord-verified' THEN 1 END),
+                COUNT(CASE WHEN kind = 'song-started' THEN 1 END),
+                COUNT(CASE WHEN kind = 'song-finished' THEN 1 END)
+            FROM practice_events WHERE at >= $since AND at < $until;
+
+            SELECT feature, instrument, COUNT(DISTINCT account_key), SUM(active_seconds)
+            FROM practice_events WHERE at >= $since AND at < $until
+            GROUP BY feature, instrument ORDER BY SUM(active_seconds) DESC, feature, instrument;
+            """;
+        command.Parameters.AddWithValue("$since", since);
+        command.Parameters.AddWithValue("$until", until);
+        using var reader = command.ExecuteReader();
+        reader.Read();
+        var totals = new PracticeTotals(reader.GetInt64(0), reader.GetInt64(1), reader.GetInt64(2), reader.GetInt64(3), reader.GetInt64(4));
+        reader.NextResult();
+        var features = new List<FeatureUsage>();
+        while (reader.Read())
+            features.Add(new FeatureUsage(reader.GetString(0), reader.GetString(1), reader.GetInt64(2), reader.GetInt64(3)));
+        return new PracticeUsage(totals, features);
     }
 
     private SqliteConnection Open()

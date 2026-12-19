@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Practice guitar and keyboard chord shapes, play along, and tune your acoustic guitar.">
   <title>Practice Room</title>
-  <link rel="stylesheet" href="./style.css?v=6">
+  <link rel="stylesheet" href="./style.css?v=7">
 </head>
 <body>
   <main class="room">
@@ -130,6 +130,17 @@
         </div>
       </section>
     </div>
+    <details class="site-feedback" id="site-feedback" hidden>
+      <summary>Send feedback</summary>
+      <form id="site-feedback-form">
+        <label for="site-feedback-message">Tell us about your experience</label>
+        <textarea id="site-feedback-message" name="message" rows="4" maxlength="2000" required></textarea>
+        <label for="site-feedback-email">Email for a reply (optional)</label>
+        <input id="site-feedback-email" name="email" type="email" autocomplete="email" maxlength="254">
+        <button class="control primary" type="submit">Submit feedback</button>
+        <p id="site-feedback-status" role="status"></p>
+      </form>
+    </details>
     <footer class="foot">Microphone audio is processed on this device.</footer>
   </main>
   <script>
@@ -139,5 +150,6 @@
     }
   </script>
   <script type="module" src="./main.js?v=6"></script>
+  <script type="module" src="./site-feedback.js"></script>
 </body>
 </html>

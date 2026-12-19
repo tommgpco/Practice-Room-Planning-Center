@@ -26,3 +26,24 @@ For local testing, set `PracticeRoom:AdminUsers:0` in Visual Studio's **Manage U
 
 The dashboard shows errors, verified notes and chords, song walkthroughs, and time spent in each feature. Usage and progress are recorded for signed-in Planning Center users. Active time is estimated from visible practice with recent input. Chart content and microphone audio stay out of the database.
 
+## Feedback and weekly email
+
+The **Send feedback** form is available at the bottom of the hosted Practice Room, including for guests. An optional email address lets support reply directly. Practice Room saves each submission to SQLite before confirming it and retries mail delivery if the SMTP service is unavailable.
+
+The production example routes both feedback and weekly metrics to `support@macgrawworks.com`. Set the `PracticeRoom.Email` fields on the server using your outbound mail provider's settings.
+
+| Setting | Value |
+| --- | --- |
+| `To` | The inbox that receives feedback and reports. Defaults to `support@macgrawworks.com`. |
+| `From` | An email address authorized by your SMTP provider. |
+| `SmtpHost` and `SmtpPort` | Your provider's outbound SMTP host and port. |
+| `SmtpSecurity` | `StartTls` for explicit TLS, commonly port 587, or `SslOnConnect` for implicit TLS, commonly port 465. |
+| `SmtpUsername` and `SmtpPassword` | Credentials for an authenticated relay. Put them in server secrets as `PracticeRoom__Email__SmtpUsername` and `PracticeRoom__Email__SmtpPassword` where supported. |
+| `MetricsTimeZone` | Defaults to `America/New_York`. |
+
+Restart the server after changing mail settings. With SMTP enabled, the first report is scheduled for the next Monday at 8 a.m. in the configured time zone. Each report covers the previous Monday through Sunday and includes distinct active users, estimated active time, and feature usage by instrument. Reports use the same signed-in activity as the dashboard. Pending feedback resumes delivery when SMTP becomes available. The local Planning Center test catalog keeps outgoing mail disabled.
+
+## Error log retention
+
+The server checks error logs on its first run with this version and again every 90 days. Each run removes exception and error logs older than 90 days. The schedule survives restarts, and all user progress and usage history stay in SQLite.
+
