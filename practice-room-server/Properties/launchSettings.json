@@ -1,0 +1,23 @@
+{
+  "profiles": {
+    "Practice Room": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "#songs",
+      "applicationUrl": "http://localhost:5081",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development"
+      }
+    },
+    "Practice Room Test Catalog": {
+      "commandName": "Project",
+      "launchBrowser": true,
+      "launchUrl": "#songs",
+      "applicationUrl": "http://localhost:5081",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "PracticeRoom__UseTestCatalog": "true"
+      }
+    }
+  }
+}

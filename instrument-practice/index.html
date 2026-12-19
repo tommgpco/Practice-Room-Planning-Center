@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Practice guitar and keyboard chord shapes, play along, and tune your acoustic guitar.">
+  <title>Practice Room</title>
+  <link rel="stylesheet" href="./style.css?v=5">
+</head>
+<body>
+  <main class="room">
+    <header class="topbar">
+      <div class="title">
+        <p>Instrument library</p>
+        <h1>Practice Room</h1>
+      </div>
+      <div class="segmented instruments" aria-label="Instrument">
+        <button type="button" data-instrument="guitar" aria-pressed="true">Acoustic guitar</button>
+        <button type="button" data-instrument="piano" aria-pressed="false">Keyboard</button>
+      </div>
+    </header>
+
+    <header class="lessonbar">
+      <div>
+        <h2 id="lesson-title">Four-chord practice</h2>
+        <p id="lesson-subtitle">Check the strings, then strum the full chord.</p>
+      </div>
+      <div class="segmented modes" aria-label="Practice mode">
+        <button type="button" data-mode="chords" aria-pressed="true">Chords</button>
+        <button type="button" data-mode="notes" aria-pressed="false">Notes</button>
+        <button type="button" data-mode="tuner" aria-pressed="false">Tuner</button>
+        <button type="button" data-mode="songs" aria-pressed="false">Songs</button>
+      </div>
+    </header>
+
+    <section id="song-panel" class="song-panel" aria-label="Song library" hidden>
+      <div class="song-actions">
+        <button class="control secondary" id="sample-song" type="button">Try a sample song</button>
+        <button class="control secondary" id="planning-connect" type="button" disabled>Connect Planning Center</button>
+        <button class="control secondary" id="planning-disconnect" type="button" hidden>Disconnect Planning Center</button>
+      </div>
+      <p class="catalog-status" id="planning-status" role="status"></p>
+      <div class="planning-catalog" id="planning-catalog" hidden>
+        <label>Find a song<input id="song-filter" type="search" placeholder="Filter loaded titles"></label>
+        <label>Song<select id="planning-song"></select></label>
+        <button class="control secondary" id="song-more" type="button" hidden>Load more songs</button>
+        <label>Arrangement<select id="planning-arrangement" disabled></select></label>
+        <button class="control primary" id="load-arrangement" type="button" disabled>Load chord chart</button>
+      </div>
+      <details class="chart-paste" id="chart-paste">
+        <summary>Paste a chord chart</summary>
+        <label>Song title<input id="paste-title" maxlength="150" placeholder="My practice song"></label>
+        <label>Chart<textarea id="paste-chart" rows="5" maxlength="60000" placeholder="Verse 1&#10;G   D   Em   C"></textarea></label>
+        <button class="control secondary" id="load-paste" type="button">Use this chart</button>
+      </details>
+      <div class="song-summary" id="song-summary" hidden>
+        <div>
+          <h3 id="song-name"></h3>
+          <p id="song-details"></p>
+          <p class="song-progress" id="song-progress" role="status"></p>
+        </div>
+        <div class="song-actions">
+          <button class="control primary" id="start-song" type="button" disabled>Start full song</button>
+          <button class="control secondary" id="song-review" type="button" hidden>Review chords</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="workspace" id="workspace">
+      <div class="workbench">
+        <section class="studio" aria-label="Instrument view">
+          <div class="studio-top">
+            <div class="studio-label"><span class="instrument-dot" aria-hidden="true"></span><span id="studio-title">Right-handed acoustic</span></div>
+            <div class="view-controls" id="view-controls">
+              <button type="button" id="hand" aria-pressed="true">Hand</button>
+              <button type="button" id="zoom" aria-pressed="false">Close-up</button>
+            </div>
+          </div>
+          <div id="guitar" class="guitar-view">
+            <p id="scene-status" class="scene-status">Loading the guitar…</p>
+            <div id="finger-markers" aria-hidden="true"></div>
+          </div>
+          <div id="keyboard" class="keyboard-view" hidden>
+            <div class="keyboard-instrument">
+              <div class="keyboard-deck">
+                <span>KEYBOARD</span><span class="grille" aria-hidden="true"></span>
+              </div>
+              <div id="keys" class="keys" aria-label="Playable piano keys"></div>
+            </div>
+          </div>
+          <p id="stage-hint" class="stage-hint">Numbered dots show which fingers to use.</p>
+        </section>
+        <div id="steps" class="steps" aria-label="Lesson steps"></div>
+      </div>
+
+      <section class="lesson-card" aria-labelledby="target">
+        <div id="practice-meta" class="practice-meta">Chord 1 of 4</div>
+        <div class="target-row">
+          <h3 id="target">G</h3>
+          <p id="target-name">G major</p>
+        </div>
+        <p class="guidance" id="guidance">Use the numbered fingers and let the open strings ring.</p>
+        <div id="fingering" class="fingering" aria-label="Guitar strings and frets"></div>
+        <div id="piano-notes" class="piano-notes" aria-label="Target piano notes" hidden></div>
+        <div id="tuner" class="tuner" hidden>
+          <div class="tuning-setting">
+            <label for="tuning-preset">Tuning</label>
+            <select id="tuning-preset"></select>
+          </div>
+          <output id="pitch-name" class="pitch-name">—</output>
+          <div class="tuning-meter" id="tuning-meter" aria-hidden="true"><span></span><i></i></div>
+          <div class="tuning-labels" aria-hidden="true"><span>Flat</span><span>In tune</span><span>Sharp</span></div>
+          <p class="cents" id="cents">Enable the mic and pluck one string.</p>
+          <div class="mic-input">
+            <label for="mic-level">Mic level</label>
+            <meter min="0" max="100" value="0" id="mic-level"></meter>
+          </div>
+        </div>
+        <div class="play-actions">
+          <button class="control secondary" id="hear" type="button">Hear chord</button>
+          <button class="control primary" id="action" type="button">Check strings</button>
+          <button class="control secondary" id="midi" type="button" hidden>Connect MIDI</button>
+        </div>
+        <p id="feedback" class="feedback" data-state="idle" role="status">Microphone is off.</p>
+        <button type="button" id="stop-mic" class="quiet" hidden>Turn microphone off</button>
+        <div class="lesson-nav" id="lesson-nav">
+          <button type="button" id="previous" class="quiet" disabled>Previous</button>
+          <button type="button" id="next" class="quiet">Next chord</button>
+        </div>
+      </section>
+    </div>
+    <footer class="foot">Microphone audio is processed on this device.</footer>
+  </main>
+  <script>
+    if (location.protocol === 'file:') {
+      document.getElementById('scene-status').textContent =
+        'Open this page through GitHub Pages or a local web server. Setup steps are in the README.';
+    }
+  </script>
+  <script type="module" src="./main.js?v=5"></script>
+</body>
+</html>
