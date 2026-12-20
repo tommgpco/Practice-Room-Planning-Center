@@ -1,22 +1,13 @@
 import * as THREE from './vendor/three.module.min.js';
 import { createFrettingHand } from './fretting-hand.js';
+import { paint,solid,stock,rod,ellipsoid,inset,extrude,polygon } from './instrument-mesh.js';
+import { buildBass } from './bass-model.js';
 
 const nutX=-4.12, saddleX=3.72, scaleLength=saddleX-nutX;
 const stringHeight=.290;
 const fretX=fret=>nutX+scaleLength*(1-2**(-fret/12));
 const stringZ=(index,x)=>(2.5-index)*(.108+(x-nutX)/scaleLength*.046);
 const contact=(string,fret)=>new THREE.Vector3(fretX(fret)-.101,stringHeight,stringZ(string,fretX(fret)-.101));
-
-function paint(draw,width=1024,height=512){
-  const canvas=document.createElement('canvas');
-  canvas.width=width;
-  canvas.height=height;
-  draw(canvas.getContext('2d'),width,height);
-  const texture=new THREE.CanvasTexture(canvas);
-  texture.colorSpace=THREE.SRGBColorSpace;
-  texture.anisotropy=4;
-  return texture;
-}
 
 function grain(dark) {
   let seed=72894;
@@ -45,52 +36,6 @@ function grain(dark) {
       ctx.fillRect(0,h*.501,w,1);
     }
   });
-}
-
-function solid(parent,geometry,material,x=0,y=0,z=0) {
-  const item=new THREE.Mesh(geometry,material);
-  item.position.set(x,y,z);
-  parent.add(item);
-  return item;
-}
-function stock(parent,material,x,y,z,width,height,depth){
-  return solid(parent,new THREE.BoxGeometry(width,height,depth),material,x,y,z);
-}
-function rod(parent,a,b,radius,material,endRadius=radius){
-  const first=new THREE.Vector3(...a),last=new THREE.Vector3(...b),dir=last.clone().sub(first);
-  const item=solid(parent,new THREE.CylinderGeometry(endRadius,radius,dir.length(),12),material);
-  item.position.copy(first).addScaledVector(dir,.5);
-  item.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize());
-  return item;
-}
-function ellipsoid(parent,material,point,scale){
-  const mesh=solid(parent,new THREE.SphereGeometry(1,24,16),material,...point);
-  mesh.scale.set(...scale);
-  return mesh;
-}
-function inset(parent,material,shape,height,bounds){
-  const geometry=new THREE.ShapeGeometry(shape,38);
-  const [left,right,low,high]=bounds;
-  const positions=geometry.attributes.position, uv=geometry.attributes.uv;
-  for(let i=0;i<positions.count;i++)uv.setXY(i,(positions.getX(i)-left)/(right-left),(positions.getY(i)-low)/(high-low));
-  const mesh=solid(parent,geometry,material,0,height,0);
-  mesh.rotation.x=-Math.PI/2;
-  mesh.receiveShadow=true;
-  return mesh;
-}
-function extrude(parent,material,shape,y,depth,rim){
-  const geometry=new THREE.ExtrudeGeometry(shape,{depth,bevelEnabled:true,bevelSize:rim,bevelThickness:rim,bevelSegments:3,curveSegments:24});
-  const mesh=solid(parent,geometry,material,0,y,0);
-  mesh.rotation.x=-Math.PI/2;
-  mesh.castShadow=mesh.receiveShadow=true;
-  return mesh;
-}
-function polygon(points){
-  const shape=new THREE.Shape();
-  shape.moveTo(...points[0]);
-  for(const point of points.slice(1))shape.lineTo(...point);
-  shape.closePath();
-  return shape;
 }
 
 function bodyOutline(){
@@ -243,13 +188,17 @@ export function createGuitarView(container, markers) {
   const edge=new THREE.DirectionalLight('#c1eee0',.84);
   edge.position.set(4,4,5);
   scene.add(edge);
-  buildInstrument(scene);
+  const acoustic=new THREE.Group();
+  scene.add(acoustic);
+  buildInstrument(acoustic);
+  const instrumentModels=new Map([['guitar',{root:acoustic,nutX,fretX,stringZ,contact}]]);
   const hand=createFrettingHand(scene,contact,schedule);
 
   const badgeInk=new THREE.MeshBasicMaterial({color:'#f5c471'});
   const dots=new THREE.Group();
   scene.add(dots);
   let width=0,height=0, zoom=false, handShown=true, focus=null, entries=[];
+  let instrument='guitar',model=instrumentModels.get(instrument);
   let nextFrame=0;
 
   function schedule(){
@@ -268,23 +217,28 @@ export function createGuitarView(container, markers) {
       renderer.setSize(width,height,false);
     }
     const aspect=width/height, small=aspect<1.52;
+    const bass=instrument!=='guitar';
     const frets=entries.map(({target})=>target.fret).filter(fret=>fret>0);
     const shift=frets.length?Math.max(0,fretX(Math.min(...frets))-fretX(4)):0;
-    const target=zoom?-3.03+shift:small?-2.13+shift*.7:-.25;
-    const span=zoom?5.15:small?7.6:12.00;
+    const bassFret=entries[0]?.target.fret??2;
+    const target=bass?(zoom?model.fretX(bassFret)+.64:-.78):zoom?-3.03+shift:small?-2.13+shift*.7:-.25;
+    const span=bass?(zoom?4.93:small?11.92:13.05):zoom?5.15:small?7.6:12.00;
     const distance=span/(2*Math.tan(camera.fov*Math.PI/360)*aspect);
     camera.aspect=aspect;
-    camera.position.set(target+(zoom?.30:.46),.20+distance*(zoom?.73:.87),distance*(zoom?.683:.493));
+    const rise=bass ? .94 : zoom ? .73 : .87;
+    const depth=bass ? .342 : zoom ? .683 : .493;
+    camera.position.set(target+(zoom?.30:.46),.20+distance*rise,distance*depth);
     camera.lookAt(target,.20,0);
+    if(bass&&small&&!zoom)camera.rotateZ(.32);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     hand.group.visible=handShown;
-    if(hand.update(time)&&handShown)schedule();
+    if(!bass&&hand.update(time)&&handShown)schedule();
     renderer.render(scene,camera);
 
     for(const {node,target:note} of entries){
       const nutMarkerX=nutX-.14-(note.string%3)*.40-Math.floor(note.string/3)*.12;
-      const point=note.fret>0?contact(note.string,note.fret):new THREE.Vector3(nutMarkerX,.307,stringZ(note.string,nutX));
+      const point=bass||note.fret>0?model.contact(note.string,note.fret):new THREE.Vector3(nutMarkerX,.307,stringZ(note.string,nutX));
       point.y+=.085;
       point.project(camera);
       const ambiguous=note.fret>0&&entries.some(({target})=>target.fret===note.fret&&Math.abs(target.string-note.string)===1);
@@ -296,12 +250,22 @@ export function createGuitarView(container, markers) {
     }
   }
 
-  function setShape(targets, showHand, close, pluck) {
-    if(handShown!==showHand||zoom!==close){handShown=showHand;zoom=close;}
+  function setShape(targets, showHand, close, pluck, nextInstrument='guitar') {
+    const changed=nextInstrument!==instrument;
+    if(changed){
+      if(!instrumentModels.has(nextInstrument))instrumentModels.set(nextInstrument,buildBass(scene,nextInstrument==='bass5'));
+      model.root.visible=false;
+      instrument=nextInstrument;
+      model=instrumentModels.get(instrument);
+      model.root.visible=true;
+    }
+    const bass=instrument!=='guitar';
+    handShown=showHand&&!bass;
+    zoom=close;
     focus=pluck;
     const signature=targets.map(note=>[note.string,note.fret,note.finger].join(':')).join(',');
-    if(entries.map(({target:note})=>[note.string,note.fret,note.finger].join(':')).join(',')!==signature){
-      hand.place(targets);
+    if(changed||entries.map(({target:note})=>[note.string,note.fret,note.finger].join(':')).join(',')!==signature){
+      if(!bass)hand.place(targets);
       for(const mesh of [...dots.children]){
         mesh.geometry.dispose();
         dots.remove(mesh);
@@ -309,10 +273,10 @@ export function createGuitarView(container, markers) {
       entries=targets.map(target=>{
         const node=document.createElement('span');
         node.className='finger-marker';
-        node.dataset.kind=target.muted?'mute':target.fret<0?'skip':target.fret===0?'open':'finger';
-        node.textContent=target.muted?'M':target.fret<0?'×':target.fret===0?'O':target.finger;
+        node.dataset.kind=bass?'bass-note':target.muted?'mute':target.fret<0?'skip':target.fret===0?'open':'finger';
+        node.textContent=target.muted?'M':target.fret<0?'×':target.fret===0?'O':bass?target.fret:target.finger;
         if(target.fret>0){
-          const point=contact(target.string,target.fret);
+          const point=model.contact(target.string,target.fret);
           solid(dots,new THREE.SphereGeometry(.033,12,8),badgeInk,point.x,point.y+.011,point.z);
         }
         return {node,target};

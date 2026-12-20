@@ -1,4 +1,4 @@
-import { frequency } from './music.js?v=3';
+import { frequency } from './music.js?v=4';
 
 export const quietInput = .00055;
 
@@ -12,11 +12,11 @@ export function inputLevel(samples) {
   return Math.sqrt(Math.max(0,squares/samples.length-mean*mean));
 }
 
-export function makePitchDetector(inputRate, bufferSize) {
-  const step = Math.max(1, Math.floor(inputRate/13500));
+export function makePitchDetector(inputRate, bufferSize, { lowestHz=55, analysisRate=13500 }={}) {
+  const step = Math.max(1, Math.floor(inputRate/analysisRate));
   const sampleRate = inputRate/step;
   const observed = new Float32Array(Math.floor(bufferSize/step));
-  const maxLag = Math.min(Math.ceil(sampleRate/55), Math.floor(observed.length/2)-2);
+  const maxLag = Math.min(Math.ceil(sampleRate/lowestHz), Math.floor(observed.length/2)-2);
   const minLag = Math.max(2, Math.floor(sampleRate/1220));
   const width = Math.floor(observed.length*.49);
   const normalized = new Float32Array(maxLag+1);
@@ -128,7 +128,7 @@ export class PitchInput {
     });
   }
 
-  async start() {
+  async start({bass=false}={}) {
     if(this.state==='asking'||this.state==='live')return;
     if(!navigator.mediaDevices?.getUserMedia){
       this.report('error','Microphone access needs HTTPS or localhost.');
@@ -155,12 +155,12 @@ export class PitchInput {
       const source=context.createMediaStreamSource(stream);
       const lowCut=context.createBiquadFilter();
       lowCut.type='highpass';
-      lowCut.frequency.value=48;
+      lowCut.frequency.value=bass?20:48;
       const highCut=context.createBiquadFilter();
       highCut.type='lowpass';
-      highCut.frequency.value=1800;
+      highCut.frequency.value=bass?1200:1800;
       const analyser=context.createAnalyser();
-      analyser.fftSize=4096;
+      analyser.fftSize=bass?Math.min(32768,2**Math.ceil(Math.log2(context.sampleRate*.15))):4096;
       const chordAnalyser=context.createAnalyser();
       chordAnalyser.fftSize=Math.min(32768,2**Math.round(Math.log2(context.sampleRate*.18)));
       chordAnalyser.smoothingTimeConstant=0;
@@ -173,7 +173,7 @@ export class PitchInput {
       const spectrum=new Float32Array(chordAnalyser.frequencyBinCount);
       const roomSpectrum=new Float32Array(chordAnalyser.frequencyBinCount);
       roomSpectrum.fill(-Infinity);
-      const detect=makePitchDetector(context.sampleRate,samples.length);
+      const detect=makePitchDetector(context.sampleRate,samples.length,bass?{lowestHz:24,analysisRate:8000}:undefined);
       const roomSamples=[];
       let roomLevel=null,quietFrames=0;
       this.timer=window.setInterval(()=>{
@@ -261,17 +261,22 @@ export async function hearNotes(pitches, instrument) {
   for(const [index,midi] of pitches.entries()){
     const start=ctx.currentTime+.022+(instrument==='guitar'?index*.063:0);
     const hz=frequency(midi);
-    if(instrument==='guitar')pluck(ctx,hz,start,pitches.length);
-    else strike(ctx,hz,start,pitches.length);
+    if(instrument==='piano')strike(ctx,hz,start,pitches.length);
+    else pluck(ctx,hz,start,pitches.length,instrument!=='guitar');
   }
 }
 
-function pluck(ctx,hz,start,count) {
-  const sampleCount=Math.floor(ctx.sampleRate*1.10);
+function pluck(ctx,hz,start,count,bass) {
+  const duration=bass?1.38:1.10;
+  const sampleCount=Math.floor(ctx.sampleRate*duration);
   const period=Math.max(3,Math.round(ctx.sampleRate/hz-.5));
   const wave=ctx.createBuffer(1,sampleCount,ctx.sampleRate);
   const output=wave.getChannelData(0),ring=new Float32Array(period);
-  for(let i=0;i<period;i++)ring[i]=Math.random()*2-1;
+  for(let i=0;i<period;i++){
+    const noise=Math.random()*2-1;
+    const phase=2*Math.PI*i/period;
+    ring[i]=bass ? .56*Math.sin(phase)+.21*Math.sin(2*phase)+.11*noise : noise;
+  }
   let k=0;
   for(let i=0;i<output.length;i++){
     output[i]=ring[k];
@@ -282,9 +287,10 @@ function pluck(ctx,hz,start,count) {
   const voice=ctx.createBufferSource(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
   voice.buffer=wave;
   filter.type='lowpass';
-  filter.frequency.value=3400;
-  gain.gain.setValueAtTime(.38/Math.sqrt(count),start);
-  gain.gain.exponentialRampToValueAtTime(.001,start+1.08);
+  filter.frequency.value=bass?1150:3400;
+  gain.gain.setValueAtTime(bass ? .001 : .38/Math.sqrt(count),start);
+  if(bass)gain.gain.exponentialRampToValueAtTime(.38,start+.012);
+  gain.gain.exponentialRampToValueAtTime(.001,start+duration-.02);
   voice.connect(filter).connect(gain).connect(ctx.destination);
   voice.start(start);
 }

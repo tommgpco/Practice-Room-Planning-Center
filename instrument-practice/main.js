@@ -1,10 +1,10 @@
 import {
-  strings,chords,notes,tunings,fingerNames,centsFrom,nearestNote,pitchClass,noteName,isAccidental,guitarNotes
-} from './music.js?v=3';
-import { PitchInput,hearNotes,quietInput } from './audio.js?v=4';
-import { createGuitarView } from './guitar.js?v=5';
+  strings,chords,notes,tunings,basses,fingerNames,centsFrom,nearestNote,pitchClass,noteName,isAccidental,guitarNotes
+} from './music.js?v=4';
+import { PitchInput,hearNotes,quietInput } from './audio.js?v=5';
+import { createGuitarView } from './guitar.js?v=6';
 import { parseChord,readChart } from './charts.js';
-import { guitarVoicing,keyboardVoicing,placeNote } from './voicing.js?v=5';
+import { guitarVoicing,keyboardVoicing,placeNote } from './voicing.js?v=6';
 import { setUpSongPicker } from './song-picker.js?v=2';
 import { trackPractice } from './practice-activity.js';
 
@@ -19,12 +19,16 @@ const state={
 try {
   state.preset=tunings.find(item=>item.id===localStorage.getItem('practice-room-tuning'))??tunings[0];
 } catch {}
-const openStrings=()=>state.preset.strings;
+const bass=()=>basses[state.instrument];
+const isFretted=()=>state.instrument!=='piano';
+const openStrings=()=>bass()?.strings??state.preset.strings;
+const practiceNotes=()=>bass()?.notes??notes;
+const modeAvailable=mode=>bass()?mode==='notes'||mode==='tuner':isFretted()||mode!=='tuner';
 const targetLabel=item=>item.target??noteName(item.midi);
 const tunerChoices=()=>[{label:'Auto',string:null},...openStrings().map((item,string)=>({
   label:targetLabel(item),string
 }))];
-let drawGuitar=null,stableFrames=0,previewUntil=0;
+let drawInstrument=null,stableFrames=0,previewUntil=0;
 let release=null,strumStarted=0;
 let message='',messageState='idle';
 let midiAccess=null;
@@ -36,7 +40,7 @@ const emptyChecks=new Set();
 const isSong=()=>state.mode==='songs';
 const isChord=()=>state.mode==='chords'||isSong();
 const playingSong=()=>Boolean(isSong()&&state.song?.playing);
-const practiceInstrument=()=>state.instrument==='guitar'?'guitar:'+state.preset.id:'piano';
+const practiceInstrument=()=>state.instrument==='guitar'?'guitar:'+state.preset.id:state.instrument;
 const songChecks=()=>state.song?.checks.get(practiceInstrument())??emptyChecks;
 const songIsReady=()=>Boolean(state.song?.required.length&&state.song.required.every(chord=>songChecks().has(chord.id)));
 const songStep=()=>playingSong()?state.song.steps[state.index.songs]:null;
@@ -68,13 +72,13 @@ function currentItem(){
     const shape=guitarVoicing(parseChord(chord.label),openStrings());
     return {...chord,frets:shape?.frets,fingers:shape?.fingers};
   }
-  const note=notes[state.index.notes];
+  const note=practiceNotes()[state.index.notes];
   return state.instrument==='guitar'?placeNote(note,openStrings()):note;
 }
 
 function lessonChoices(){
   if(state.mode==='tuner')return tunerChoices();
-  if(state.mode==='notes')return notes.map(note=>({label:noteName(note.midi)}));
+  if(state.mode==='notes')return practiceNotes().map(note=>({label:noteName(note.midi)}));
   if(!isSong())return chords;
   if(playingSong())return state.song.steps.map(({chord,section})=>({label:chord.label,section}));
   return state.song?.required??[];
@@ -104,7 +108,7 @@ const input=new PitchInput(onPitch,(status,detail)=>{
   reflectControls();
 },onStrum);
 
-function guitarTargets(){
+function stringTargets(){
   if(state.mode==='tuner'){
     const string=tuning().string;
     return string===null?[]:[{string,fret:0,finger:0,midi:openStrings()[string].midi}];
@@ -116,7 +120,7 @@ function guitarTargets(){
 }
 
 function fingerLayout(){
-  if(!isChord())return guitarTargets();
+  if(!isChord())return stringTargets();
   const item=currentItem();
   if(!item?.frets)return [];
   const first=item.frets.findIndex(fret=>fret>=0),last=item.frets.findLastIndex(fret=>fret>=0);
@@ -132,7 +136,7 @@ function pianoTargets(){
 }
 
 function expectedPitches(){
-  return state.instrument==='guitar'?guitarTargets():pianoTargets().map(midi=>({midi}));
+  return isFretted()?stringTargets():pianoTargets().map(midi=>({midi}));
 }
 
 function idleText(){
@@ -184,7 +188,7 @@ function nextStep() {
 }
 
 function setMode(mode) {
-  if(state.mode===mode)return;
+  if(state.mode===mode||!modeAvailable(mode))return;
   activity.flush();
   state.mode=mode;
   resetPractice();
@@ -250,16 +254,16 @@ function syncSongSummary(){
 
 function reflectControls(){
   const listening=input.state==='live',pending=input.state==='asking',paused=input.state==='paused';
-  const action=get('action'),isTuner=state.mode==='tuner',isGuitar=state.instrument==='guitar';
+  const action=get('action'),isTuner=state.mode==='tuner',fretted=isFretted();
   const playable=isTuner||expectedPitches().length>0;
   action.textContent=pending?'Requesting mic…':paused?'Resume microphone':isTuner?(listening?'Stop tuner':'Start tuner'):
-    state.checking?(isGuitar&&isChord()?'Restart chord check':'Restart check'):isGuitar?(isChord()?'Check strings':'Check note'):'Check with mic';
+    state.checking?(fretted&&isChord()?'Restart chord check':'Restart check'):fretted?(isChord()?'Check strings':'Check note'):'Check with mic';
   action.disabled=pending||!playable;
   get('stop-mic').hidden=!pending&&!paused&&(!listening||isTuner);
   get('stop-mic').textContent=pending?'Cancel microphone':'Turn microphone off';
   get('hear').disabled=!playable||(isTuner&&tuning().string===null);
   get('hear').textContent=isTuner||state.mode==='notes'?'Hear note':'Hear chord';
-  get('midi').hidden=isGuitar||!navigator.requestMIDIAccess;
+  get('midi').hidden=fretted||!navigator.requestMIDIAccess;
   if(midiAccess)get('midi').textContent=midiReady()?'Disconnect MIDI':'MIDI waiting · Cancel';
 }
 
@@ -270,7 +274,9 @@ function refreshSteps() {
   const first=playingSong()?Math.max(0,Math.min(active-3,choices.length-7)):0;
   const visible=playingSong()?choices.slice(first,first+7):choices;
   steps.classList.toggle('song-steps',isSong());
+  steps.classList.toggle('bass-steps',Boolean(bass())&&state.mode==='notes');
   steps.style.setProperty('--step-count',visible.length);
+  if(bass()&&state.mode==='notes')steps.style.setProperty('--bass-columns',Math.ceil(visible.length/2));
   const buttons=visible.map((choice,column)=>{
     const index=first+column;
     const button=document.createElement('button');
@@ -294,31 +300,34 @@ function refreshSteps() {
 }
 
 function syncDiagram() {
-  const isGuitar=state.instrument==='guitar',isTuner=state.mode==='tuner';
+  const isTuner=state.mode==='tuner',bassPractice=bass();
   const focus=state.checking?expectedPitches()[state.nextPitch]:null;
   const fingering=get('fingering'),pianoNotes=get('piano-notes');
-  if(isGuitar){
+  if(isFretted()){
     const layout=fingerLayout();
     fingering.hidden=isTuner||layout.length===0;
     pianoNotes.hidden=true;
     if(!isTuner){
+      fingering.style.setProperty('--string-count',openStrings().length);
       const items=openStrings().map((string,index)=>{
         const note=layout.find(target=>target.string===index);
         const cell=document.createElement('span');
         const name=document.createElement('b'),value=document.createElement('strong'),finger=document.createElement('small');
         name.textContent=string.short;
-        value.textContent=note?.muted?'M':!note||note.fret<0?'×':note.fret;
-        finger.textContent=note?.muted?'Mute':!note||note.fret<0?'Skip':note.fret===0?'Open':'Finger '+note.finger;
+        value.textContent=note?.muted?'M':!note||note.fret<0?(bassPractice?'—':'×'):note.fret;
+        finger.textContent=note?.muted?'Mute':!note||note.fret<0?(bassPractice?'':'Skip'):
+          note.fret===0?'Open':bassPractice?'Fret':'Finger '+note.finger;
         if(note?.muted)cell.dataset.muted='true';
         cell.dataset.active=String(focus?.string===index);
         cell.dataset.correct=String(state.matched.has(index));
-        cell.setAttribute('aria-label',string.label+' string, '+(note?.fret>0?'fret '+note.fret+', '+fingerNames[note.finger]+' finger':finger.textContent));
+        const instruction=note?.fret>0?'fret '+note.fret+(bassPractice?'':', '+fingerNames[note.finger]+' finger'):finger.textContent;
+        cell.setAttribute('aria-label',string.label+' string'+(instruction?', '+instruction:''));
         cell.append(name,value,finger);
         return cell;
       });
       fingering.replaceChildren(...items);
     }
-    drawGuitar?.(layout,state.hand&&!isTuner,state.close,focus?.string??(isTuner?tuning().string:null));
+    drawInstrument?.(layout,state.hand&&!isTuner,state.close,focus?.string??(isTuner?tuning().string:null),state.instrument);
   } else {
     const targets=pianoTargets();
     fingering.hidden=true;
@@ -336,35 +345,39 @@ function syncDiagram() {
 }
 
 function render(){
-  const isGuitar=state.instrument==='guitar',isTuner=state.mode==='tuner',chordMode=isChord();
-  if(state.song?.playing&&!songIsReady()){
+  const isGuitar=state.instrument==='guitar',isTuner=state.mode==='tuner',chordMode=isChord(),bassPractice=bass();
+  if(state.song?.playing&&!bassPractice&&!songIsReady()){
     state.song.playing=false;
     state.index.songs=0;
   }
   document.querySelectorAll('[data-instrument]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.instrument===state.instrument)));
   document.querySelectorAll('[data-mode]').forEach(button=>{
     button.setAttribute('aria-pressed',String(button.dataset.mode===state.mode));
-    button.hidden=!isGuitar&&button.dataset.mode==='tuner';
+    button.hidden=!modeAvailable(button.dataset.mode);
   });
   get('song-panel').hidden=!isSong();
   get('workspace').hidden=isSong()&&!state.song;
-  get('lesson-title').textContent=isSong()?'Song practice':isTuner?'Guitar tuner':chordMode?'Four-chord practice':'G major scale';
+  get('lesson-title').textContent=isSong()?'Song practice':isTuner?(bassPractice?'Bass tuner':'Guitar tuner'):
+    chordMode?'Four-chord practice':bassPractice?'Bass notes':'G major scale';
   get('lesson-subtitle').textContent=isSong()?'Play every required chord to unlock the full chart.':isTuner?
     openStrings().map(targetLabel).join(' · '):chordMode?
       (isGuitar?'Check the strings, then strum the full chord.':'Learn each chord on the keyboard.'):'Play the notes one at a time.';
   if(isSong())syncSongSummary();
   if(get('workspace').hidden)return;
-  get('guitar').hidden=!isGuitar;
-  get('keyboard').hidden=isGuitar;
-  get('studio-title').textContent=isGuitar?(state.preset.id==='standard'?'Right-handed acoustic':'Acoustic · '+state.preset.label):'Two-octave keyboard';
-  get('view-controls').hidden=!isGuitar||!drawGuitar;
-  get('hand').hidden=isTuner;
+  get('guitar').hidden=!isFretted();
+  get('keyboard').hidden=isFretted();
+  get('studio-title').textContent=bassPractice?.name??(isGuitar?
+    (state.preset.id==='standard'?'Right-handed acoustic':'Acoustic · '+state.preset.label):'Two-octave keyboard');
+  get('view-controls').hidden=!isFretted()||!drawInstrument;
+  get('hand').hidden=isTuner||!isGuitar;
   get('hand').setAttribute('aria-pressed',String(state.hand));
   get('zoom').setAttribute('aria-pressed',String(state.close));
   get('tuner').hidden=!isTuner;
+  get('tuning-setting').hidden=Boolean(bassPractice);
   get('lesson-nav').hidden=isTuner;
   const stringLegend='Finger numbers · O open · × skip'+(isGuitar&&fingerLayout().some(note=>note.muted)?' · M mute':'');
-  get('stage-hint').textContent=isTuner?'Choose an open string, or use Auto.':isGuitar?stringLegend:'Gold keys show the notes to play.';
+  get('stage-hint').textContent=isTuner?'Choose an open string, or use Auto.':bassPractice?'The gold marker shows where to play.':
+    isGuitar?stringLegend:'Gold keys show the notes to play.';
   if(isTuner){
     const string=tuning().string;
     get('practice-meta').textContent='Open strings';
@@ -377,7 +390,8 @@ function render(){
     const stage=(part?part+' · ':'')+(chordMode?'Chord ':'Note ')+(state.index[state.mode]+1)+' of '+lessonChoices().length;
     get('practice-meta').textContent=stage;
     get('target').textContent=chordMode?item?.label??'—':item?noteName(item.midi):'—';
-    get('target-name').textContent=chordMode?item?.name??(item?.rest?'Rest':''):isGuitar&&item?openStrings()[item.string].label+' string':'G major';
+    get('target-name').textContent=chordMode?item?.name??(item?.rest?'Rest':''):
+      isFretted()&&item?openStrings()[item.string].label+' string':'G major';
     get('guidance').textContent=practiceGuide(item);
   }
   reflectControls();
@@ -393,9 +407,10 @@ function practiceGuide(item){
     'Tap the highlighted keys here or hold the chord on MIDI.':'Play the highlighted key to match the note.';
   if(state.mode==='notes'){
     if(item.fret===0)return 'Pluck the '+openStrings()[item.string].label+' string open.';
+    if(bass())return 'Hold the '+openStrings()[item.string].label+' string just behind fret '+item.fret+' and pluck it once.';
     return 'Place your '+fingerNames[item.finger].toLowerCase()+' finger just behind fret '+item.fret+'.';
   }
-  const targets=guitarTargets();
+  const targets=stringTargets();
   const first=openStrings()[targets[0].string].label;
   const last=openStrings()[targets.at(-1).string].label;
   return `Strum from ${first} through ${last}.`+muteInstruction();
@@ -528,7 +543,7 @@ function onPitch(hz,level) {
   }
   if(++stableFrames<3)return;
   stableFrames=0;
-  state.matched.add(state.instrument==='guitar'?target.string:target.midi);
+  state.matched.add(isFretted()?target.string:target.midi);
   state.nextPitch++;
   if(state.nextPitch===targets.length){
     if(state.instrument==='guitar'&&isChord()){
@@ -576,7 +591,7 @@ async function playReference(){
   const pitches=state.mode==='tuner'?(tuning().string===null?[]:[openStrings()[tuning().string].midi]):
     expectedPitches().map(target=>target.midi);
   if(!pitches.length)return;
-  previewUntil=performance.now()+1350+pitches.length*70;
+  previewUntil=performance.now()+(bass()?1570:1350)+pitches.length*70;
   stableFrames=0;
   strumStarted=0;
   try {
@@ -593,7 +608,7 @@ function startAction(){
   }
   if(state.mode==='tuner'){
     if(input.state==='live')input.stop();
-    else void input.start();
+    else void input.start({bass:Boolean(bass())});
     return;
   }
   if(!expectedPitches().length)return;
@@ -602,7 +617,7 @@ function startAction(){
   state.matched.clear();
   state.nextPitch=0;
   if(input.state==='live')askForNote();
-  else void input.start();
+  else void input.start({bass:Boolean(bass())});
   reflectControls();
   syncDiagram();
 }
@@ -736,9 +751,17 @@ for(const button of document.querySelectorAll('[data-instrument]')){
     const instrument=button.dataset.instrument;
     if(instrument===state.instrument)return;
     activity.flush();
+    const wasBass=Boolean(bass());
     state.instrument=instrument;
-    if(state.mode==='tuner'&&instrument==='piano')state.mode='chords';
+    const playingBass=Boolean(bass());
+    if(!modeAvailable(state.mode))state.mode=playingBass?'notes':'chords';
+    if(wasBass||playingBass){
+      state.index.notes=0;
+      state.index.tuner=0;
+    }
+    if(wasBass!==playingBass&&input.state!=='off')input.stop();
     resetPractice();
+    if(state.mode==='tuner')updateTuner(null);
     render();
   });
 }
@@ -762,7 +785,7 @@ get('zoom').addEventListener('click',()=>{state.close=!state.close;render();});
 window.addEventListener('pagehide',()=>input.stop());
 
 try {
-  drawGuitar=createGuitarView(get('guitar'),get('finger-markers'));
+  drawInstrument=createGuitarView(get('guitar'),get('finger-markers'));
   get('scene-status').hidden=true;
 } catch {
   get('scene-status').textContent='3D needs WebGL. The fingering guide and practice tools are still available.';

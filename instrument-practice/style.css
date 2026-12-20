@@ -75,7 +75,8 @@ h1 { margin: 0; font: 500 clamp(2.1rem,4.6vw,3.55rem)/1.05 Georgia,serif; letter
 .target-row h3 { margin: 0; font: 500 clamp(2.75rem,5vw,4.3rem)/1.06 Georgia,serif; letter-spacing: -.058em; color: #173a32; }
 .target-row p { margin: 0; color: var(--muted); font-size: .94rem; font-weight: 700; }
 .guidance { margin: 9px 0 13px; color: var(--muted); font-size: .91rem; line-height: 1.43; }
-.fingering,.piano-notes { display: grid; gap: 4px; margin: 0 0 17px; grid-template-columns: repeat(6,minmax(0,1fr)); }
+.fingering,.piano-notes { display: grid; gap: 4px; margin: 0 0 17px; }
+.fingering { grid-template-columns: repeat(var(--string-count,6),minmax(0,1fr)); }
 .piano-notes { grid-template-columns: repeat(auto-fit,minmax(46px,1fr)); }
 .fingering span,.piano-notes span { min-width: 0; display: grid; align-content: center; justify-items: center; gap: 1px; padding: 6px 1px; border: 1px solid #d9ded2; border-radius: 7px; background: #f1f4eb; }
 .fingering b { font-size: .73rem; }
@@ -152,8 +153,8 @@ h1 { margin: 0; font: 500 clamp(2.1rem,4.6vw,3.55rem)/1.05 Georgia,serif; letter
 }
 @media (max-width: 480px) {
   .lessonbar .segmented { width: 100%; }
-  .lessonbar .segmented button,.instruments button { flex: 1; }
-  .instruments { width: 100%; }
+  .lessonbar .segmented button { flex: 1; }
+  .instruments { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); width: 100%; }
   .studio-top { left: 9px; right: 9px; top: 9px; }
   .studio-label,.view-controls button { font-size: .76rem; padding: 7px 6px; }
   .studio-label { gap: 4px; }
@@ -161,6 +162,7 @@ h1 { margin: 0; font: 500 clamp(2.1rem,4.6vw,3.55rem)/1.05 Georgia,serif; letter
   .keyboard-view { padding-left: 8px; padding-right: 8px; }
   .keyboard-instrument { padding: 0 6px 10px; }
   .steps button { min-height: 42px; font-size: .82rem; }
+  .bass-steps { grid-template-columns: repeat(var(--bass-columns),minmax(0,1fr)); }
   .finger-marker { height: 17px; min-width: 17px; font-size: .71rem; }
 }
 @media (prefers-reduced-motion: reduce) {

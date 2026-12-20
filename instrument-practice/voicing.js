@@ -1,4 +1,4 @@
-import { chords, strings } from './music.js?v=3';
+import { chords, strings } from './music.js?v=4';
 import { parseChord } from './charts.js';
 
 const standardShapes=new Map(chords.map(chord=>[parseChord(chord.label).id,chord]));

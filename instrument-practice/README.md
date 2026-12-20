@@ -1,6 +1,6 @@
 # Practice Room
 
-Practice Room has a right-handed acoustic guitar, a playable keyboard, chord and scale drills, and microphone tuning. Microphone samples stay in the browser. The song exercise asks you to verify every distinct chord before opening the full chart.
+Practice Room has a right-handed acoustic guitar, 4-string and 5-string basses, a playable keyboard, and microphone tuning. Microphone samples stay in the browser. The song exercise asks you to verify every distinct chord before opening the full chart.
 
 Give the microphone a moment to measure the room before playing. Practice Room filters rumble and hiss and uses that measurement to ignore steady background sound during pitch and chord checks.
 
@@ -9,6 +9,8 @@ Give the microphone a moment to measure the room before playing. Practice Room f
 Copy both folders in the ZIP into your repository root. Open `/instrument-practice/` on your Pages site. The tuner, lessons, sample song, and pasted charts all work there. Planning Center connects through the companion server below.
 
 On the guitar, open **Tuner** and choose Standard, Drop D, Double Drop D, Half Step Down, D Standard, Drop C, Open G, Open D, or DADGAD. Choose a string or use Auto. **Hear note** plays the selected string's target pitch. The selected tuning also changes the guitar fingerings and notes in practice.
+
+Choose **4-string bass** for a black-burst model inspired by the Peavey Millennium BXP in standard E1–A1–D2–G2 tuning. Choose **5-string bass** for an offset sunburst model inspired by the Fender Jazz Bass V with an additional low B0 string. Both basses offer **Notes** and **Tuner**. Follow the highlighted string and fret, use **Hear note** for a reference, and select **Check note** to verify a single pitch.
 
 ## Test the song flow
 
