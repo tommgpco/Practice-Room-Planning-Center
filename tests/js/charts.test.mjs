@@ -3,6 +3,7 @@ import test from 'node:test';
 import { bassSongChart, parseChord, readChart, transposeChordLabel } from '../../instrument-practice/charts.js';
 import { basses, guitarNotes, strings, tunings, withCapo } from '../../instrument-practice/music.js';
 import { guitarVoicing, keyboardVoicing, placeNote } from '../../instrument-practice/voicing.js';
+import { arrangementCapos } from '../../instrument-practice/capo-presets.js';
 
 test('reads ChordPro and chord lines and uses the saved arrangement order and repeats', () => {
   const chart = readChart(`
@@ -54,6 +55,37 @@ test('capo shapes preserve the chart bass and harmony', () => {
   assert.equal(Math.min(...pitches) % 12, chartChord.bass);
   assert.deepEqual(new Set(pitches.map(midi => midi % 12)), new Set(chartChord.tones));
   assert.equal(transposeChordLabel(parseChord('E7/G#'), -2), 'D7/F♯');
+});
+
+test('saved capo options use the chart key and keep the guitar shape names', () => {
+  const presets = arrangementCapos({
+    key: 'D',
+    keys: [
+      { startingKey: 'G', alternateKeys: [{ name: 'Capo 5', key: 'D' }] },
+      { startingKey: 'Dm', alternateKeys: [{ name: 'Capo 4', key: 'B♭m' }] },
+      {
+        startingKey: 'D',
+        alternateKeys: [
+          { name: 'Capo 2', key: 'C' },
+          { name: 'Acoustic', key: 'G' },
+          { name: 'Open', key: 'D' },
+          { name: 'Invalid', key: 'H' }
+        ]
+      }
+    ]
+  });
+
+  assert.deepEqual([...presets], [[2, 'Capo 2 · C shapes'], [7, 'Capo 7 · G shapes (Acoustic)']]);
+  assert.equal(arrangementCapos({ key: 'D' }).size, 0);
+});
+
+test('saved capo options match enharmonic keys and distinguish capo 12 from open', () => {
+  const presets = arrangementCapos({
+    key: 'B♭m',
+    keys: [{ startingKey: 'A#m', alternateKeys: [{ key: 'G#m' }, { name: 'Capo 12', key: 'Bbm' }] }]
+  });
+
+  assert.deepEqual([...presets], [[2, 'Capo 2 · G♯m shapes'], [12, 'Capo 12 · B♭m shapes']]);
 });
 
 test('guitar and keyboard voicings respect their displayed notes', () => {

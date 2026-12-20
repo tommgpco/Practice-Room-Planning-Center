@@ -1,7 +1,7 @@
 import { sampleSong } from './charts.js?v=4';
 import { setUpChordBuilder } from './chord-builder.js?v=2';
 
-export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConnect}) {
+export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConnect,onArrangementChanged}) {
   const get=id=>document.getElementById(id);
   const api=new URL('./api/planning-center/',import.meta.url);
   const auth=new URL('./auth/planning-center/',import.meta.url);
@@ -11,6 +11,7 @@ export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConn
   const pasteTitle=get('paste-title'),pasteChart=get('paste-chart'),pasteDetails=get('chart-paste');
   setUpChordBuilder(pasteChart);
   const songs=new Map();
+  const arrangements=new Map();
   let nextOffset=0,loadingSongs=false,initialized=false;
   let selectionVersion=0,loadVersion=0,connectionVersion=0;
   let pasteContext=null,usingPlanningCenter=false,testCatalog=false;
@@ -33,9 +34,11 @@ export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConn
   }
 
   function resetArrangements() {
+    arrangements.clear();
     load.disabled=true;
     arrangeSelect.disabled=true;
     arrangeSelect.replaceChildren(new Option('Choose an arrangement',''));
+    onArrangementChanged(null);
   }
 
   function clearPasteContext() {
@@ -148,17 +151,19 @@ export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConn
     if(!song)return;
     status('Loading arrangements…');
     try {
-      const arrangements=await request('songs/'+encodeURIComponent(song.id)+'/arrangements');
+      const available=await request('songs/'+encodeURIComponent(song.id)+'/arrangements');
       if(version!==selectionVersion)return;
-      if(!arrangements.length){
+      if(!available.length){
         status('This song has no available arrangements.');
         return;
       }
-      arrangeSelect.append(...arrangements.map(item=>new Option(
+      for(const item of available)arrangements.set(item.id,item);
+      arrangeSelect.append(...available.map(item=>new Option(
         item.name+(item.key?' · '+item.key:'')+(item.hasChart?'':' · no editable chart'),item.id)));
       arrangeSelect.disabled=false;
-      if(arrangements.length===1){
-        arrangeSelect.value=arrangements[0].id;
+      if(available.length===1){
+        arrangeSelect.value=available[0].id;
+        onArrangementChanged(available[0]);
         await loadChart();
       } else status('Choose an arrangement to load its chords.');
     } catch(error) {
@@ -184,6 +189,7 @@ export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConn
     try {
       const song=await request('songs/'+encodeURIComponent(id)+'/arrangements/'+encodeURIComponent(arrangement));
       if(version!==loadVersion)return;
+      onArrangementChanged(song);
       clearPasteContext();
       if(!song.chart?.trim()){
         openPaste(song);
@@ -213,6 +219,7 @@ export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConn
     ++loadVersion;
     clearPasteContext();
     load.disabled=!arrangeSelect.value;
+    onArrangementChanged(arrangements.get(arrangeSelect.value));
     status('');
   });
   more.addEventListener('click',()=>void fetchSongs());
@@ -222,6 +229,7 @@ export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConn
     ++loadVersion;
     load.disabled=!arrangeSelect.value;
     usingPlanningCenter=false;
+    onArrangementChanged(null);
     selectSong(sampleSong);
     status('');
   });
@@ -230,6 +238,7 @@ export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConn
     ++loadVersion;
     load.disabled=!arrangeSelect.value;
     usingPlanningCenter=false;
+    onArrangementChanged(null);
     selectSong(null);
     status('');
   });
@@ -246,6 +255,7 @@ export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConn
     ++loadVersion;
     load.disabled=!arrangeSelect.value;
     usingPlanningCenter=Boolean(original);
+    onArrangementChanged(original);
     status('');
     pasteDetails.open=false;
   });

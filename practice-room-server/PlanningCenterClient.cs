@@ -40,8 +40,10 @@ internal sealed class PlanningCenterException(int status, string message) : Exce
 
 internal sealed record SongSummary(string Id, string Title, string? Author);
 internal sealed record SongPage(SongSummary[] Songs, int? NextOffset);
-internal sealed record ArrangementSummary(string Id, string Name, string? Key, bool HasChart);
-internal sealed record SongArrangement(string Title, string Arrangement, string? Key, double? Bpm, string? Chart, string[] Sequence);
+internal sealed record AlternateKey(string Key, string? Name);
+internal sealed record ArrangementKey(string StartingKey, AlternateKey[] AlternateKeys);
+internal sealed record ArrangementSummary(string Id, string Name, string? Key, bool HasChart, ArrangementKey[] Keys);
+internal sealed record SongArrangement(string Title, string Arrangement, string? Key, double? Bpm, string? Chart, string[] Sequence, ArrangementKey[] Keys);
 
 internal sealed class PlanningCenterClient(HttpClient client, PlanningCenterOptions options)
 {
@@ -100,8 +102,9 @@ internal sealed class PlanningCenterClient(HttpClient client, PlanningCenterOpti
         int? offset = 0;
         do
         {
-            using var document = await Get(session, $"services/v2/songs/{songId}/arrangements?per_page={PageSize}&offset={offset}", cancellation);
+            using var document = await Get(session, $"services/v2/songs/{songId}/arrangements?include=keys&per_page={PageSize}&offset={offset}", cancellation);
             var root = document.RootElement;
+            var keys = ReadArrangementKeys(root);
             foreach (var row in RequireProperty(root, "data", JsonValueKind.Array).EnumerateArray())
             {
                 var id = Text(row, "id");
@@ -112,7 +115,8 @@ internal sealed class PlanningCenterClient(HttpClient client, PlanningCenterOpti
                     continue;
                 var hasChart = !string.IsNullOrWhiteSpace(Text(a, "chord_chart")) ||
                                a.TryGetProperty("has_chord_chart", out var flag) && flag.ValueKind == JsonValueKind.True;
-                arrangements.Add(new ArrangementSummary(id, Text(a, "name") ?? "Arrangement", Text(a, "chord_chart_key"), hasChart));
+                arrangements.Add(new ArrangementSummary(id, Text(a, "name") ?? "Arrangement", Text(a, "chord_chart_key"),
+                    hasChart, keys[id].ToArray()));
             }
             offset = NextOffset(root, offset!.Value);
         } while (offset is not null);
@@ -122,13 +126,67 @@ internal sealed class PlanningCenterClient(HttpClient client, PlanningCenterOpti
     public async Task<SongArrangement> ReadArrangement(PlanningCenterSession session, long songId, long arrangementId, CancellationToken cancellation)
     {
         using var song = await Get(session, $"services/v2/songs/{songId}", cancellation);
-        using var arrangement = await Get(session, $"services/v2/songs/{songId}/arrangements/{arrangementId}", cancellation);
+        using var arrangement = await Get(session, $"services/v2/songs/{songId}/arrangements/{arrangementId}?include=keys", cancellation);
         var title = Text(Attributes(RequireProperty(song.RootElement, "data", JsonValueKind.Object)), "title") ?? "Untitled song";
-        var a = Attributes(RequireProperty(arrangement.RootElement, "data", JsonValueKind.Object));
+        var row = RequireProperty(arrangement.RootElement, "data", JsonValueKind.Object);
+        var a = Attributes(row);
+        var keys = ReadArrangementKeys(arrangement.RootElement);
         return new SongArrangement(title, Text(a, "name") ?? "Arrangement", Text(a, "chord_chart_key"),
             a.TryGetProperty("bpm", out var bpm) && bpm.ValueKind == JsonValueKind.Number ? bpm.GetDouble() : null,
-            Text(a, "chord_chart"), Sequence(a));
+            Text(a, "chord_chart"), Sequence(a), keys[Text(row, "id") ?? ""].ToArray());
     }
+
+    private static ILookup<string, ArrangementKey> ReadArrangementKeys(JsonElement root)
+    {
+        var keys = new List<(string ArrangementId, ArrangementKey Key)>();
+        if (root.TryGetProperty("included", out var included) && included.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var row in included.EnumerateArray())
+            {
+                if (Text(row, "type") != "Key" ||
+                    !row.TryGetProperty("relationships", out var relationships) || relationships.ValueKind != JsonValueKind.Object ||
+                    !relationships.TryGetProperty("arrangement", out var arrangement) || arrangement.ValueKind != JsonValueKind.Object ||
+                    !arrangement.TryGetProperty("data", out var resource) || Text(resource, "type") != "Arrangement" ||
+                    Text(resource, "id") is not { } arrangementId ||
+                    !row.TryGetProperty("attributes", out var a) || a.ValueKind != JsonValueKind.Object ||
+                    Text(a, "starting_key") is not { } startingKey || !a.TryGetProperty("alternate_keys", out var alternates))
+                    continue;
+
+                var alternateKeys = ReadAlternateKeys(alternates);
+                if (alternateKeys.Length == 0)
+                    continue;
+                startingKey = startingKey.Trim();
+                if (!startingKey.EndsWith('m') && a.TryGetProperty("starting_minor", out var minor) && minor.ValueKind == JsonValueKind.True)
+                    startingKey += "m";
+                keys.Add((arrangementId, new ArrangementKey(startingKey, alternateKeys)));
+            }
+        }
+        return keys.ToLookup(item => item.ArrangementId, item => item.Key);
+    }
+
+    private static AlternateKey[] ReadAlternateKeys(JsonElement value)
+    {
+        if (value.ValueKind == JsonValueKind.String)
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(value.GetString()!);
+                return ReadAlternateKeyArray(document.RootElement);
+            }
+            catch (JsonException)
+            {
+                return [];
+            }
+        }
+        return ReadAlternateKeyArray(value);
+    }
+
+    private static AlternateKey[] ReadAlternateKeyArray(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Array
+            ? value.EnumerateArray()
+                .Select(row => new AlternateKey(Text(row, "key")?.Trim() ?? "", Text(row, "name")?.Trim()))
+                .Where(item => item.Key.Length > 0).ToArray()
+            : [];
 
     private async Task<JsonDocument> Get(PlanningCenterSession session, string path, CancellationToken cancellation)
     {

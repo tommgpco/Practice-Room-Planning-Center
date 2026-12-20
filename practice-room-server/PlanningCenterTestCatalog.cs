@@ -48,11 +48,14 @@ internal sealed class PlanningCenterTestCatalog : HttpMessageHandler
             "/services/v2/songs/101" => Ok(new { data = Song(101, "First Light") }),
             "/services/v2/songs/102" => Ok(new { data = Song(102, "Evening Practice") }),
             "/services/v2/songs/103" => Ok(new { data = Song(103, "Sunday Rehearsal") }),
-            "/services/v2/songs/101/arrangements" => Ok(new { data = new[] { FirstLight(), Attachment(), Archived() } }),
-            "/services/v2/songs/101/arrangements/1001" => Ok(new { data = FirstLight() }),
+            "/services/v2/songs/101/arrangements" => Ok(new
+            {
+                data = new[] { FirstLight(), Attachment(), Archived() }, included = IncludedKeys(uri, FirstLightCapos())
+            }),
+            "/services/v2/songs/101/arrangements/1001" => Ok(new { data = FirstLight(), included = IncludedKeys(uri, FirstLightCapos()) }),
             "/services/v2/songs/101/arrangements/1002" => Ok(new { data = Attachment() }),
-            "/services/v2/songs/102/arrangements" => Ok(new { data = new[] { EveningPractice() } }),
-            "/services/v2/songs/102/arrangements/1004" => Ok(new { data = EveningPractice() }),
+            "/services/v2/songs/102/arrangements" => Ok(new { data = new[] { EveningPractice() }, included = IncludedKeys(uri, EveningPracticeCapos()) }),
+            "/services/v2/songs/102/arrangements/1004" => Ok(new { data = EveningPractice(), included = IncludedKeys(uri, EveningPracticeCapos()) }),
             "/services/v2/songs/103/arrangements" => Ok(new { data = new[] { Rehearsal() } }),
             "/services/v2/songs/103/arrangements/1005" => Ok(new { data = Rehearsal() }),
             _ => new HttpResponseMessage(HttpStatusCode.NotFound)
@@ -108,6 +111,25 @@ internal sealed class PlanningCenterTestCatalog : HttpMessageHandler
         type = "Arrangement", id = id.ToString(CultureInfo.InvariantCulture),
         attributes = new { name, chord_chart_key = key, bpm, chord_chart = chart, has_chord_chart = chart is not null, sequence, archived_at = archivedAt }
     };
+
+    private static object[] IncludedKeys(Uri uri, params object[] keys) =>
+        QueryHelpers.ParseQuery(uri.Query)["include"] == "keys" ? keys : [];
+
+    private static object Key(string id, string arrangementId, string start, object alternates) => new
+    {
+        type = "Key", id,
+        attributes = new { starting_key = start, starting_minor = false, alternate_keys = alternates },
+        relationships = new { arrangement = new { data = new { type = "Arrangement", id = arrangementId } } }
+    };
+
+    private static object FirstLightCapos() => Key("2001", "1001", "G", new[]
+    {
+        new { name = "Capo 2", key = "F" },
+        new { name = "Capo 7", key = "C" }
+    });
+
+    private static object EveningPracticeCapos() => Key("2002", "1004", "D",
+        """[{"name":"Capo 2","key":"C"},{"name":"Capo 7","key":"G"}]""");
 
     private static object FirstLight() => Arrangement(1001, "Acoustic", "G", 84, """
         {start_of_verse: Verse 1}

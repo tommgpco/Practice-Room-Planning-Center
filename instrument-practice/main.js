@@ -5,8 +5,9 @@ import {
 import { PitchInput,hearNotes,quietInput } from './audio.js?v=7';
 import { createGuitarView } from './guitar.js?v=9';
 import { parseChord,readChart,bassSongChart,transposeChordLabel } from './charts.js?v=4';
+import { arrangementCapos } from './capo-presets.js';
 import { guitarVoicing,keyboardVoicing,placeNote } from './voicing.js?v=9';
-import { setUpSongPicker } from './song-picker.js?v=5';
+import { setUpSongPicker } from './song-picker.js?v=6';
 import { trackPractice } from './practice-activity.js?v=2';
 import { setUpAudioControls } from './audio-controls.js';
 import { LongTone,longToneSeconds,trumpetNotes,trumpetSongChart } from './trumpet.js?v=2';
@@ -317,6 +318,31 @@ function changeCapo(event){
   render();
 }
 
+function syncCapoSetting(){
+  const visible=state.instrument==='guitar';
+  capoSetting.hidden=!visible;
+  const inCatalog=isSong()&&visible&&savedCapos.size>0&&!get('planning-catalog').hidden;
+  const anchor=get(inCatalog?'load-arrangement':'song-panel');
+  if(capoSetting.nextElementSibling!==anchor)anchor.before(capoSetting);
+
+  const signature=inCatalog?JSON.stringify([...savedCapos]):'';
+  if(capoSelect.dataset.presets===signature)return;
+
+  const options=[new Option('No capo','0')];
+  if(inCatalog){
+    const group=document.createElement('optgroup');
+    group.label='Planning Center';
+    for(const [fret,label] of savedCapos)group.append(new Option(label,fret));
+    options.push(group);
+  }
+  for(let fret=1;fret<=maxCapoFret;fret++){
+    if(!inCatalog||!savedCapos.has(fret))options.push(new Option('Fret '+fret,fret));
+  }
+  capoSelect.replaceChildren(...options);
+  capoSelect.dataset.presets=signature;
+  capoSelect.value=String(state.capo);
+}
+
 function syncSongSummary(){
   const song=state.song;
   get('song-summary').hidden=!song;
@@ -468,7 +494,7 @@ function render(){
     button.hidden=!modeAvailable(button.dataset.mode);
   });
   get('song-panel').hidden=!isSong();
-  get('capo-setting').hidden=!isGuitar;
+  syncCapoSetting();
   get('workspace').hidden=isSong()&&!state.song;
   get('lesson-title').textContent=isSong()?'Song practice':isTuner?(trumpetMode?'Trumpet tuner':bassPractice?'Bass tuner':'Guitar tuner'):
     isLongTone()?'Trumpet long tones':trumpetMode?'Trumpet notes':chordMode?'Four-chord practice':bassPractice?'Bass notes':'G major scale';
@@ -983,9 +1009,8 @@ const presetSelect=get('tuning-preset');
 presetSelect.replaceChildren(...tunings.map(item=>new Option(item.label,item.id)));
 presetSelect.value=state.preset.id;
 presetSelect.addEventListener('change',changeTuning);
-const capoSelect=get('capo-fret');
-capoSelect.replaceChildren(new Option('No capo','0'),...Array.from({length:maxCapoFret},(_,i)=>new Option('Fret '+(i+1),i+1)));
-capoSelect.value=String(state.capo);
+const capoSetting=get('capo-setting'),capoSelect=get('capo-fret');
+let savedCapos=new Map();
 capoSelect.addEventListener('change',changeCapo);
 get('bass-string').addEventListener('change',event=>{
   state.bassString=Number(event.target.value);
@@ -995,6 +1020,10 @@ get('bass-string').addEventListener('change',event=>{
 });
 const songPicker=setUpSongPicker(selectSong,activity.disconnect,{
   connectionResult,
+  onArrangementChanged(arrangement){
+    savedCapos=arrangementCapos(arrangement);
+    syncCapoSetting();
+  },
   onConnect(){
     try {sessionStorage.setItem(planningCenterInstrument,state.instrument);} catch {}
   }
