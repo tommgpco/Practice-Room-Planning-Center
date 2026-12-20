@@ -86,10 +86,9 @@ internal static class PracticeActivity
             entry.Instrument is not ("guitar" or "piano" or "bass4" or "bass5" or "trumpet") || !ValidLabel(entry.Tuning, 40) ||
             !ValidLabel(entry.Target, 60) || !ValidLabel(entry.Song, 160) || !ValidLabel(entry.Arrangement, 160))
             return false;
-        var bass = entry.Instrument is "bass4" or "bass5";
         var trumpet = entry.Instrument == "trumpet";
-        if (bass && entry.Feature == "chords" || trumpet && entry.Feature is ("chords" or "songs") ||
-            !trumpet && entry.Feature == "long-tones")
+        var noteInstrument = trumpet || entry.Instrument is "bass4" or "bass5";
+        if (noteInstrument && entry.Feature == "chords" || !trumpet && entry.Feature == "long-tones")
             return false;
 
         if (entry.Kind == "activity")
@@ -99,8 +98,8 @@ internal static class PracticeActivity
 
         return entry.Kind switch
         {
-            "chord-verified" => !bass && (entry.Feature is "chords" or "songs") && !string.IsNullOrWhiteSpace(entry.Target),
-            "note-verified" => (entry.Feature is "notes" or "long-tones" || bass && entry.Feature == "songs") && !string.IsNullOrWhiteSpace(entry.Target),
+            "chord-verified" => !noteInstrument && (entry.Feature is "chords" or "songs") && !string.IsNullOrWhiteSpace(entry.Target),
+            "note-verified" => (entry.Feature is "notes" or "long-tones" || noteInstrument && entry.Feature == "songs") && !string.IsNullOrWhiteSpace(entry.Target),
             "song-started" or "song-finished" => entry.Feature == "songs" && !string.IsNullOrWhiteSpace(entry.Song) && entry.Target is null,
             _ => false
         };

@@ -1,5 +1,5 @@
 import { acousticFretCount, chords, strings } from './music.js?v=6';
-import { parseChord } from './charts.js?v=3';
+import { parseChord } from './charts.js?v=4';
 
 const standardShapes=new Map(chords.map(chord=>[parseChord(chord.label).id,chord]));
 const bMajorTriad={label:'B',name:'B major',frets:[-1,-1,-1,4,4,2],fingers:[0,0,0,2,3,1]};

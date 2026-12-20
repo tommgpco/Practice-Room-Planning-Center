@@ -35,8 +35,9 @@ In **Long tones**, choose a note and select **Start long tone**. Hold the pitch 
 
 1. Open **Songs → Try a sample song**.
 2. On guitar, select **Check strings** and pluck the prompted strings separately. Briefly mute the strings, then strum the whole chord and let it ring. A matched strum completes the chord and moves to the next chord to learn. On keyboard, play the highlighted notes using the screen, microphone, or a connected MIDI keyboard.
-3. On bass, check the required single notes. Each chord provides its root, and a slash chord uses the note after the slash. For example, D/F♯ uses F♯.
-4. After checking the required notes or chords, select **Start full song**. Follow the progression with **Next note** on bass or **Next chord** on guitar and keyboard.
+3. On bass, check the required single notes. Each chord provides its root, and a slash chord uses the note after the slash. For example, D/F♯ uses F♯. With a song loaded, **Notes** shows those same targets and shares their checks with **Songs**. Select **Clear song** to return to all bass notes.
+4. On B♭ trumpet, check the written notes for the chart's chord roots. A concert G chord gives you written A4. The guide shows which valves to press and **Hear note** plays the concert pitch. [Yamaha trumpet fingering chart](https://www.yamaha.com/en/musical_instrument_guide/trumpet/play/play002.html)
+5. After checking the required notes or chords, select **Start full song**. Follow the progression with **Next note** on bass and trumpet or **Next chord** on guitar and keyboard.
 
 To make a song, open **Build or paste a chord chart**. Pick a root and chord type, then drag the **Add** tile into the chart or tap it to append the chord. You can also type or paste directly in the chart. Select **Use this chart** to practice it.
 
@@ -52,7 +53,7 @@ Keep `instrument-practice/` next to `practice-room-server/`. Open `practice-room
 dotnet run --project practice-room-server --launch-profile "Practice Room Test Catalog"
 ```
 
-Open [Practice Room](http://localhost:5081/), go to **Songs**, and select **Open test catalog**. After returning to the tuner, open **Songs** again. Try **First Light → Acoustic → Load chord chart** to practice four chords and follow the arrangement's repeats. **First Light → PDF chart** opens the paste form. **Load more songs** adds Sunday Rehearsal. This profile uses sample data on localhost and requires zero Planning Center credentials.
+Open [Practice Room](http://localhost:5081/), go to **Songs**, and select **Open test catalog**. Practice Room returns to **Songs** with your instrument selected. Try **First Light → Acoustic → Load chord chart** to practice the arrangement and follow its repeats. **First Light → PDF chart** opens the paste form. **Load more songs** adds Sunday Rehearsal. This profile uses sample data on localhost and requires zero Planning Center credentials.
 
 ## Connect your Planning Center account
 
@@ -80,7 +81,7 @@ Open [Practice Room](http://localhost:5081/), go to **Songs**, and select **Open
    dotnet user-secrets set "PlanningCenter:ClientSecret" "your-client-secret" --project practice-room-server
    ```
 
-3. Run the **Practice Room** profile. In **Songs**, choose **Connect Planning Center** and sign in to Planning Center with an account that can view Services songs. Authorize Services access, then open **Songs** again from the tuner. Choose a song and arrangement and load its chord chart. For larger libraries, use **Load more songs** to extend the title filter.
+3. Run the **Practice Room** profile. In **Songs**, choose **Connect Planning Center** and sign in to Planning Center with an account that can view Services songs. Authorize Services access and choose a song and arrangement when Practice Room returns to **Songs**. For larger libraries, use **Load more songs** to extend the title filter.
 
    ```powershell
    dotnet run --project practice-room-server --launch-profile "Practice Room"

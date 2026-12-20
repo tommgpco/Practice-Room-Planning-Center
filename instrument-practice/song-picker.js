@@ -1,7 +1,7 @@
-import { sampleSong } from './charts.js?v=3';
-import { setUpChordBuilder } from './chord-builder.js';
+import { sampleSong } from './charts.js?v=4';
+import { setUpChordBuilder } from './chord-builder.js?v=2';
 
-export function setUpSongPicker(selectSong,onDisconnect) {
+export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConnect}) {
   const get=id=>document.getElementById(id);
   const api=new URL('./api/planning-center/',import.meta.url);
   const auth=new URL('./auth/planning-center/',import.meta.url);
@@ -114,7 +114,6 @@ export function setUpSongPicker(selectSong,onDisconnect) {
   async function initialize() {
     if(initialized)return;
     initialized=true;
-    const returned=new URLSearchParams(location.search).get('planning-center');
     status('Checking Planning Center…');
     try {
       const state=await request('status');
@@ -132,9 +131,9 @@ export function setUpSongPicker(selectSong,onDisconnect) {
       disconnect.hidden=!state.connected;
       catalog.hidden=!state.connected;
       if(state.connected)await fetchSongs();
-      else status(returned==='connection-error'?'Planning Center sign-in did not finish. Try connecting again.':
+      else status(connectionResult==='connection-error'?'Planning Center sign-in did not finish. Try connecting again.':
         testCatalog?'Use the test catalog to try importing songs and arrangements.':
-        'Sign in with a Planning Center account that can view Services songs.',returned==='connection-error');
+        'Sign in with a Planning Center account that can view Services songs.',connectionResult==='connection-error');
     } catch {
       status('Open Practice Room from the ASP.NET server to connect Planning Center. You can practice with the sample song here.');
     }
@@ -204,7 +203,10 @@ export function setUpSongPicker(selectSong,onDisconnect) {
     }
   }
 
-  connect.addEventListener('click',()=>location.assign(new URL('connect',auth)));
+  connect.addEventListener('click',()=>{
+    onConnect();
+    location.assign(new URL('connect',auth));
+  });
   filter.addEventListener('input',showSongs);
   songSelect.addEventListener('change',()=>void chooseSong());
   arrangeSelect.addEventListener('change',()=>{
@@ -221,6 +223,14 @@ export function setUpSongPicker(selectSong,onDisconnect) {
     load.disabled=!arrangeSelect.value;
     usingPlanningCenter=false;
     selectSong(sampleSong);
+    status('');
+  });
+  get('clear-song').addEventListener('click',()=>{
+    ++selectionVersion;
+    ++loadVersion;
+    load.disabled=!arrangeSelect.value;
+    usingPlanningCenter=false;
+    selectSong(null);
     status('');
   });
   get('load-paste').addEventListener('click',()=>{

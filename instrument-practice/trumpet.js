@@ -1,12 +1,21 @@
 import { centsFrom,flatNoteName,noteName } from './music.js?v=6';
+import { songNoteChart } from './charts.js?v=4';
 
-export const trumpetNotes=[
-  {midi:58,valves:[]},
-  {midi:60,valves:[1,3]},
-  {midi:62,valves:[1,2]},
-  {midi:63,valves:[1]},
-  {midi:65,valves:[]}
-].map(note=>({...note,label:noteName(note.midi+2),concert:flatNoteName(note.midi)}));
+const writtenC4=60;
+const concertBb3=writtenC4-2;
+const trumpetOctave=[[],[1,2,3],[1,3],[2,3],[1,2],[1],[2],[],[2,3],[1,2],[1],[2]]
+  .map((valves,offset)=>({
+    midi:concertBb3+offset,valves,label:noteName(writtenC4+offset),concert:flatNoteName(concertBb3+offset)
+  }));
+
+export const trumpetNotes=[0,2,4,5,7].map(offset=>trumpetOctave[offset]);
+
+export function trumpetSongChart(chart) {
+  return songNoteChart(chart,chord=>{
+    const writtenPitchClass=(chord.root+2)%12;
+    return {...trumpetOctave[writtenPitchClass],id:'trumpet:'+chord.root,chordLabel:chord.label};
+  });
+}
 
 export const longToneSeconds=3;
 const allowedGap=180;

@@ -416,7 +416,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' https://practice.example.com/admin
 Expect `enabled: true` and `testCatalog: false` in the status JSON, a redirect to the HTTPS hostname, and a `401` on the admin page before sign-in. Then check the features in a browser.
 
 1. Open the site on HTTPS. Confirm it opens on **Tuner** and the browser can request microphone permission.
-2. In **Songs**, choose **Connect Planning Center** and sign in with your church account. After OAuth returns you to the tuner, open **Songs** again and load a chart. Verify **My Progress** opens for your account.
+2. In **Songs**, choose **Connect Planning Center** and sign in with your church account. When OAuth returns you to **Songs**, load a chart. Verify **My Progress** opens for your account.
 3. In the same browser, open `https://practice.example.com/api/practice/account` and copy the entire `accountKey` value. Save it as the only entry under `PracticeRoom.AdminUsers` in the shared production JSON if you are the sole admin.
 4. Restart with `sudo systemctl restart practice-room.service`. Sign in again, then confirm **Admin dashboard** appears and includes your activity. A different signed-in account outside the allowlist should receive `403` on `/admin`.
 5. If SMTP is configured, send feedback from the site and check the support inbox. The first weekly report is due the next Monday at 8 a.m. in the configured time zone.
