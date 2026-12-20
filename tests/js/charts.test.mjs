@@ -3,7 +3,7 @@ import test from 'node:test';
 import { bassSongChart, parseChord, readChart, transposeChordLabel } from '../../instrument-practice/charts.js';
 import { basses, guitarNotes, strings, tunings, withCapo } from '../../instrument-practice/music.js';
 import { guitarVoicing, keyboardVoicing, placeNote } from '../../instrument-practice/voicing.js';
-import { arrangementCapos } from '../../instrument-practice/capo-presets.js';
+import { arrangementCapos, capoSongChart } from '../../instrument-practice/capo-presets.js';
 
 test('reads ChordPro and chord lines and uses the saved arrangement order and repeats', () => {
   const chart = readChart(`
@@ -46,8 +46,9 @@ test('bass walkthroughs use slash notes and count the same target once', () => {
 });
 
 test('capo shapes preserve the chart bass and harmony', () => {
-  const chartChord = parseChord('D/F#');
-  const shapeChord = parseChord(transposeChordLabel(chartChord, -2));
+  const chart = { key: 'D', ...readChart('D/F#') };
+  const chartChord = chart.required[0];
+  const shapeChord = capoSongChart(chart, 2).required[0];
   const shape = guitarVoicing(shapeChord, strings, 18);
   const pitches = guitarNotes(shape, withCapo(strings, 2)).map(note => note.midi);
 
@@ -75,7 +76,10 @@ test('saved capo options use the chart key and keep the guitar shape names', () 
     ]
   });
 
-  assert.deepEqual([...presets], [[2, 'Capo 2 · C shapes'], [7, 'Capo 7 · G shapes (Acoustic)']]);
+  assert.deepEqual([...presets], [
+    [2, { key: 'C', label: 'Capo 2 · C shapes' }],
+    [7, { key: 'G', label: 'Capo 7 · G shapes (Acoustic)' }]
+  ]);
   assert.equal(arrangementCapos({ key: 'D' }).size, 0);
 });
 
@@ -85,7 +89,36 @@ test('saved capo options match enharmonic keys and distinguish capo 12 from open
     keys: [{ startingKey: 'A#m', alternateKeys: [{ key: 'G#m' }, { name: 'Capo 12', key: 'Bbm' }] }]
   });
 
-  assert.deepEqual([...presets], [[2, 'Capo 2 · G♯m shapes'], [12, 'Capo 12 · B♭m shapes']]);
+  assert.deepEqual([...presets], [
+    [2, { key: 'G♯m', label: 'Capo 2 · G♯m shapes' }],
+    [12, { key: 'B♭m', label: 'Capo 12 · B♭m shapes' }]
+  ]);
+});
+
+test('capo practice transposes the review and full song while preserving sections, repeats and rests', () => {
+  const song = {
+    key: 'D',
+    ...readChart('Verse 1\nD A/C# D/F# N.C.\nChorus\nBm G', ['Verse 1', 'Chorus', 'Verse 1'])
+  };
+  const shapes = capoSongChart(song, 2);
+
+  assert.equal(shapes.key, 'C');
+  assert.deepEqual(shapes.required.map(chord => chord.label), ['C', 'G/B', 'C/E', 'Am', 'F']);
+  assert.deepEqual(shapes.steps.map(({ chord }) => chord.label),
+    ['C', 'G/B', 'C/E', 'N.C.', 'Am', 'F', 'C', 'G/B', 'C/E', 'N.C.']);
+  assert.deepEqual(shapes.steps.map(({ section }) => section), song.steps.map(({ section }) => section));
+  assert.deepEqual(song.required.map(chord => chord.label), ['D', 'A/C♯', 'D/F♯', 'Bm', 'G']);
+});
+
+test('capo practice uses flats for a saved flat shape key', () => {
+  const shapes = capoSongChart({
+    key: 'E',
+    keys: [{ startingKey: 'E', alternateKeys: [{ key: 'Eb' }] }],
+    ...readChart('E A/C# B/D# C#m')
+  }, 1);
+
+  assert.equal(shapes.key, 'E♭');
+  assert.deepEqual(shapes.required.map(chord => chord.label), ['E♭', 'A♭/C', 'B♭/D', 'Cm']);
 });
 
 test('guitar and keyboard voicings respect their displayed notes', () => {

@@ -68,9 +68,9 @@ export function parseChord(token) {
   };
 }
 
-export function transposeChordLabel(chord,semitones) {
-  return chord.label.replace(/^[A-G][♯♭]?/,pitchClass(chord.root+semitones))
-    .replace(/\/[A-G][♯♭]?$/,'/'+pitchClass(chord.bass+semitones));
+export function transposeChordLabel(chord,semitones,spellPitch=pitchClass) {
+  return chord.label.replace(/^[A-G][♯♭]?/,spellPitch(chord.root+semitones))
+    .replace(/\/[A-G][♯♭]?$/,'/'+spellPitch(chord.bass+semitones));
 }
 
 const sectionAlias={v:'verse',c:'chorus',pc:'pre chorus',b:'bridge',i:'intro',o:'outro',t:'tag'};

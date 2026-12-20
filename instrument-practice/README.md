@@ -16,7 +16,7 @@ Choose **4-string bass** for an amber-burst model inspired by the Peavey Millenn
 
 Select **Acoustic guitar** and set **Capo** to the fret where you placed it, from 1 through 12. The guitar view shows the capo and the numbered frets where you place your fingers. The tuner and reference notes use the pitches the guitar produces with the capo on. For tuning before fitting a capo, choose **No capo**.
 
-In **Chords**, a G shape at capo 2 sounds as A. In **Songs**, the chart stays in its written key and Practice Room selects the shape you need. For example, a chart chord of D at capo 2 shows a C shape. Guitar progress is tracked for the selected tuning and capo position.
+In **Chords**, a G shape at capo 2 sounds as A. In **Songs**, selecting a capo transposes the displayed guitar chords and key for the capo chart. For a concert D song at capo 2, the practice targets show C and C/E for D and D/F♯. Reference audio and microphone checks use the pitches the capoed guitar produces. Guitar progress is tracked for the selected tuning and capo position.
 
 For multiple capo versions in Planning Center, save one **Lyrics & Chords** chart in the sounding key. On that key's **Capos** settings, add the guitar shape keys. For a song in D, use C shapes for capo 2 and G shapes for capo 7. In Practice Room, select **Acoustic guitar**, open **Songs**, and choose the arrangement. The saved options appear under **Planning Center** in the **Capo** dropdown beside the arrangement. Bass and keyboard use the concert chords. [Planning Center key settings](https://help.planningcenter.com/en/139429-add-or-edit-a-key.html)
 

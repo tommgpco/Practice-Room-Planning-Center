@@ -1,5 +1,5 @@
-import { parseChord } from './charts.js?v=4';
-import { maxCapoFret } from './music.js?v=6';
+import { parseChord,songNoteChart,transposeChordLabel } from './charts.js?v=5';
+import { flatNoteName,maxCapoFret } from './music.js?v=6';
 
 function parseKey(value) {
   const key=value?.trim();
@@ -25,8 +25,17 @@ export function arrangementCapos(arrangement) {
 
       const title='Capo '+fret;
       const label=title+' · '+shape.label+' shapes';
-      presets.set(fret,name&&name.toLowerCase()!==title.toLowerCase()?label+' ('+name+')':label);
+      presets.set(fret,{key:shape.label,label:name&&name.toLowerCase()!==title.toLowerCase()?label+' ('+name+')':label});
     }
   }
   return presets;
+}
+
+export function capoSongChart(chart,fret) {
+  const concert=parseKey(chart.key);
+  const key=arrangementCapos(chart).get(fret)?.key??(concert?transposeChordLabel(concert,-fret):null);
+  const prefersFlats=key?.includes('♭')||['F','Dm','Gm','Cm','Fm'].includes(key);
+  const spellPitch=prefersFlats?midi=>flatNoteName(midi).replace(/-?\d+$/,''):undefined;
+  const shapeChart=songNoteChart(chart,chord=>parseChord(transposeChordLabel(chord,-fret,spellPitch)));
+  return {...shapeChart,key};
 }

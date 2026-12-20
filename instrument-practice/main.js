@@ -4,8 +4,8 @@ import {
 } from './music.js?v=6';
 import { PitchInput,hearNotes,quietInput } from './audio.js?v=7';
 import { createGuitarView } from './guitar.js?v=9';
-import { parseChord,readChart,bassSongChart,transposeChordLabel } from './charts.js?v=4';
-import { arrangementCapos } from './capo-presets.js';
+import { parseChord,readChart,bassSongChart,transposeChordLabel } from './charts.js?v=5';
+import { arrangementCapos,capoSongChart } from './capo-presets.js?v=2';
 import { guitarVoicing,keyboardVoicing,placeNote } from './voicing.js?v=9';
 import { setUpSongPicker } from './song-picker.js?v=6';
 import { trackPractice } from './practice-activity.js?v=2';
@@ -68,7 +68,7 @@ const isChord=()=>state.mode==='chords'||(isSong()&&supportsChords());
 const playingSong=()=>Boolean(isSong()&&state.song?.playing);
 const reviewingSong=()=>practicingSong()&&!playingSong();
 const practiceInstrument=()=>state.instrument==='guitar'?'guitar:'+guitarTuningLabel():state.instrument;
-const songChart=()=>state.song?.noteCharts[state.instrument]??state.song;
+const songChart=()=>state.song?.instrumentCharts[state.instrument]??state.song;
 const songRequired=()=>songChart()?.required??[];
 const songChecks=()=>state.song?.checks.get(practiceInstrument())??emptyChecks;
 const songIsReady=()=>songRequired().length>0&&songRequired().every(target=>songChecks().has(target.id));
@@ -93,9 +93,9 @@ function currentItem(){
     const chord=songStep()?.chord??songRequired()[state.index.songs];
     if(!chord||chord.unsupported||chord.rest||!supportsChords())return chord;
     if(state.instrument==='piano')return {...chord,keys:keyboardVoicing(chord)};
-    const shapeChord=capo()?parseChord(transposeChordLabel(chord,-capo())):chord;
-    const shape=guitarVoicing(shapeChord,state.preset.strings,acousticFretCount-capo());
-    return {...chord,...shape,label:chord.label,name:capo()&&shape?shapeChord.label+' shape · capo '+capo():shape?.name};
+    const shape=guitarVoicing(chord,state.preset.strings,acousticFretCount-capo());
+    const name=capo()&&shape?.name===shape?.label?'':shape?.name;
+    return {...chord,...shape,label:chord.label,name};
   }
   if(state.mode==='chords'){
     const chord=chords[state.index.chords];
@@ -262,9 +262,10 @@ function selectSong(source){
   if(source){
     const chart=readChart(source.chart,source.sequence??[]);
     if(!chart.required.length)return false;
-    const noteCharts=Object.fromEntries(Object.entries(basses).map(([id,instrument])=>[id,bassSongChart(chart,instrument)]));
-    noteCharts.trumpet=trumpetSongChart(chart);
-    state.song={...source,...chart,noteCharts,serial:++songSerial,pass:0,checks:new Map(),playing:false};
+    const instrumentCharts=Object.fromEntries(Object.entries(basses).map(([id,instrument])=>[id,bassSongChart(chart,instrument)]));
+    instrumentCharts.trumpet=trumpetSongChart(chart);
+    state.song={...source,...chart,instrumentCharts,serial:++songSerial,pass:0,checks:new Map(),playing:false};
+    syncGuitarSongChart();
   } else state.song=null;
   state.index.songs=0;
   if(bass())state.index.notes=0;
@@ -310,12 +311,18 @@ function changeCapo(event){
   activity.flush();
   state.capo=fret;
   guitarStrings=withCapo(state.preset.strings,fret);
+  syncGuitarSongChart();
   state.index.tuner=0;
   try {localStorage.setItem('practice-room-capo',fret);} catch {}
   syncSongPosition();
   resetPractice();
   if(state.mode==='tuner')updateTuner(null);
   render();
+}
+
+function syncGuitarSongChart(){
+  const song=state.song;
+  if(song)song.instrumentCharts.guitar=state.capo?capoSongChart(song,state.capo):null;
 }
 
 function syncCapoSetting(){
@@ -332,7 +339,7 @@ function syncCapoSetting(){
   if(inCatalog){
     const group=document.createElement('optgroup');
     group.label='Planning Center';
-    for(const [fret,label] of savedCapos)group.append(new Option(label,fret));
+    for(const [fret,{label}] of savedCapos)group.append(new Option(label,fret));
     options.push(group);
   }
   for(let fret=1;fret<=maxCapoFret;fret++){
@@ -348,7 +355,8 @@ function syncSongSummary(){
   get('song-summary').hidden=!song;
   if(!song)return;
   get('song-name').textContent=song.title;
-  get('song-details').textContent=[song.arrangement,song.key?'Key '+song.key:'',song.bpm?song.bpm+' BPM':''].filter(Boolean).join(' · ');
+  const key=songChart().key??song.key;
+  get('song-details').textContent=[song.arrangement,key?'Key '+key:'',capo()?'Capo '+capo():'',song.bpm?song.bpm+' BPM':''].filter(Boolean).join(' · ');
   const verified=songChecks().size;
   const targets=bass()?'bass notes':isTrumpet()?'trumpet notes':'chords';
   get('song-progress').textContent=playingSong()?'Following '+(song.followsArrangement?'the Planning Center section order.':'the written chart order.'):
