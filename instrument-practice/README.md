@@ -1,6 +1,6 @@
 # Practice Room
 
-Practice Room has a right-handed acoustic guitar, 4-string and 5-string basses, a playable keyboard, and microphone tuning. Microphone samples stay in the browser. The song exercise asks you to verify every distinct chord before opening the full chart.
+Practice Room opens to the tuner and supports acoustic guitar, 4-string and 5-string bass, and keyboard. Microphone samples stay in the browser.
 
 Give the microphone a moment to measure the room before playing. Practice Room filters rumble and hiss and uses that measurement to ignore steady background sound during pitch and chord checks.
 
@@ -10,13 +10,16 @@ Copy both folders in the ZIP into your repository root. Open `/instrument-practi
 
 On the guitar, open **Tuner** and choose Standard, Drop D, Double Drop D, Half Step Down, D Standard, Drop C, Open G, Open D, or DADGAD. Choose a string or use Auto. **Hear note** plays the selected string's target pitch. The selected tuning also changes the guitar fingerings and notes in practice.
 
-Choose **4-string bass** for a black-burst model inspired by the Peavey Millennium BXP in standard E1–A1–D2–G2 tuning. Choose **5-string bass** for an offset sunburst model inspired by the Fender Jazz Bass V with an additional low B0 string. Both basses offer **Notes** and **Tuner**. Follow the highlighted string and fret, use **Hear note** for a reference, and select **Check note** to verify a single pitch.
+Choose **4-string bass** for a black-burst model inspired by the Peavey Millennium BXP in standard E1–A1–D2–G2 tuning. Choose **5-string bass** for an offset sunburst model inspired by the Fender Jazz Bass V with an additional low B0 string. In **Notes**, select a string to practice all its frets. Accidental notes show both their sharp and flat names. Use **Hear note** for a reference and **Check note** to verify a single pitch.
 
 ## Test the song flow
 
 1. Open **Songs → Try a sample song**.
 2. On guitar, select **Check strings** and pluck the prompted strings separately. Briefly mute the strings, then strum the whole chord and let it ring. A matched strum completes the chord and moves to the next chord to learn. On keyboard, play the highlighted notes using the screen, microphone, or a connected MIDI keyboard.
-3. After every required chord is checked, select **Start full song**. Follow the full progression and advance with **Next chord**. You can switch between the full walkthrough and **Review chords**.
+3. On bass, check the required single notes. Each chord provides its root, and a slash chord uses the note after the slash. For example, D/F♯ uses F♯.
+4. After checking the required notes or chords, select **Start full song**. Follow the progression with **Next note** on bass or **Next chord** on guitar and keyboard.
+
+To make a song, open **Build or paste a chord chart**. Pick a root and chord type, then drag the **Add** tile into the chart or tap it to append the chord. You can also type or paste directly in the chart. Select **Use this chart** to practice it.
 
 **M** marks an inner string to mute. Touch it lightly with your fretting hand so it stays silent as you strum across it. **×** marks a string outside the strum to skip.
 
@@ -66,7 +69,7 @@ Open [Songs in Practice Room](http://localhost:5081/#songs) and select **Open te
 
 The connection uses OAuth with PKCE. Access and refresh tokens live in the server's in-memory session. Restarting the server requires a new connection.
 
-Practice Room reads the arrangement's editable **Lyrics & Chords** text. It understands bracketed ChordPro and ordinary chord lines. When the arrangement's section names match the chart, its saved order and repeats drive the full-song exercise. For an arrangement stored as a PDF, paste the chord text into **Paste a chord chart**. The walkthrough is self-paced.
+Practice Room reads the arrangement's editable **Lyrics & Chords** text. It understands bracketed ChordPro and ordinary chord lines. When the arrangement's section names match the chart, its saved order and repeats drive the full-song exercise. For an arrangement stored as a PDF, paste the chord text into **Build or paste a chord chart**. The walkthrough is self-paced.
 
 See [Production settings](../README.md#production-settings) for the server JSON file, the HTTPS OAuth callback, the SQLite path, and the admin allowlist.
 

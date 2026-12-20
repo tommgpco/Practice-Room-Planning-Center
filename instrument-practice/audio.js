@@ -1,4 +1,4 @@
-import { frequency } from './music.js?v=4';
+import { frequency } from './music.js?v=5';
 
 export const quietInput = .00055;
 

@@ -1,16 +1,16 @@
 import {
-  strings,chords,notes,tunings,basses,fingerNames,centsFrom,nearestNote,pitchClass,noteName,isAccidental,guitarNotes
-} from './music.js?v=4';
-import { PitchInput,hearNotes,quietInput } from './audio.js?v=5';
-import { createGuitarView } from './guitar.js?v=6';
-import { parseChord,readChart } from './charts.js';
-import { guitarVoicing,keyboardVoicing,placeNote } from './voicing.js?v=6';
-import { setUpSongPicker } from './song-picker.js?v=2';
+  strings,chords,notes,tunings,basses,fingerNames,centsFrom,nearestNote,pitchClass,noteName,flatNoteName,isAccidental,guitarNotes
+} from './music.js?v=5';
+import { PitchInput,hearNotes,quietInput } from './audio.js?v=6';
+import { createGuitarView } from './guitar.js?v=8';
+import { parseChord,readChart,bassSongChart } from './charts.js?v=2';
+import { guitarVoicing,keyboardVoicing,placeNote } from './voicing.js?v=7';
+import { setUpSongPicker } from './song-picker.js?v=3';
 import { trackPractice } from './practice-activity.js';
 
 const get=id=>document.getElementById(id);
 const state={
-  instrument:'guitar',mode:'chords',
+  instrument:'guitar',mode:'tuner',bassString:0,
   index:{chords:0,notes:0,tuner:0,songs:0},
   hand:true,close:false,checking:null,
   matched:new Set(),completed:new Set(),nextPitch:0,
@@ -22,8 +22,8 @@ try {
 const bass=()=>basses[state.instrument];
 const isFretted=()=>state.instrument!=='piano';
 const openStrings=()=>bass()?.strings??state.preset.strings;
-const practiceNotes=()=>bass()?.notes??notes;
-const modeAvailable=mode=>bass()?mode==='notes'||mode==='tuner':isFretted()||mode!=='tuner';
+const practiceNotes=()=>bass()?.notesByString[state.bassString]??notes;
+const modeAvailable=mode=>mode==='chords'?!bass():mode!=='tuner'||isFretted();
 const targetLabel=item=>item.target??noteName(item.midi);
 const tunerChoices=()=>[{label:'Auto',string:null},...openStrings().map((item,string)=>({
   label:targetLabel(item),string
@@ -38,14 +38,16 @@ const mouseKeys=new Set();
 const emptyChecks=new Set();
 
 const isSong=()=>state.mode==='songs';
-const isChord=()=>state.mode==='chords'||isSong();
+const isChord=()=>state.mode==='chords'||(isSong()&&!bass());
 const playingSong=()=>Boolean(isSong()&&state.song?.playing);
 const practiceInstrument=()=>state.instrument==='guitar'?'guitar:'+state.preset.id:state.instrument;
+const songChart=()=>bass()?state.song?.bassCharts[state.instrument]:state.song;
+const songRequired=()=>songChart()?.required??[];
 const songChecks=()=>state.song?.checks.get(practiceInstrument())??emptyChecks;
-const songIsReady=()=>Boolean(state.song?.required.length&&state.song.required.every(chord=>songChecks().has(chord.id)));
-const songStep=()=>playingSong()?state.song.steps[state.index.songs]:null;
+const songIsReady=()=>songRequired().length>0&&songRequired().every(target=>songChecks().has(target.id));
+const songStep=()=>playingSong()?songChart().steps[state.index.songs]:null;
 const progressKey=(index=state.index[state.mode])=>[practiceInstrument(),state.mode,
-  isSong()?state.song?.serial+'-'+state.song?.pass:'',index].join(':');
+  isSong()?state.song?.serial+'-'+state.song?.pass:bass()&&state.mode==='notes'?state.bassString:'',index].join(':');
 const tuning=()=>tunerChoices()[state.index.tuner];
 const midiReady=()=>[...(midiAccess?.inputs.values()??[])].some(input=>input.state==='connected');
 const activity=trackPractice(()=>({feature:state.mode,instrument:state.instrument,
@@ -61,8 +63,8 @@ function songProgress(){
 
 function currentItem(){
   if(isSong()){
-    const chord=songStep()?.chord??state.song?.required[state.index.songs];
-    if(!chord||chord.unsupported||chord.rest)return chord;
+    const chord=songStep()?.chord??songRequired()[state.index.songs];
+    if(!chord||chord.unsupported||chord.rest||bass())return chord;
     if(state.instrument==='piano')return {...chord,keys:keyboardVoicing(chord)};
     return {...chord,...guitarVoicing(chord,openStrings())};
   }
@@ -78,10 +80,11 @@ function currentItem(){
 
 function lessonChoices(){
   if(state.mode==='tuner')return tunerChoices();
-  if(state.mode==='notes')return practiceNotes().map(note=>({label:noteName(note.midi)}));
+  if(state.mode==='notes')return practiceNotes().map(note=>({label:noteName(note.midi),
+    alternate:bass()&&isAccidental(note.midi)?flatNoteName(note.midi):null}));
   if(!isSong())return chords;
-  if(playingSong())return state.song.steps.map(({chord,section})=>({label:chord.label,section}));
-  return state.song?.required??[];
+  if(playingSong())return songChart().steps.map(({chord,section})=>({label:chord.label,section,chordLabel:chord.chordLabel}));
+  return songRequired();
 }
 
 function say(text,kind='idle') {
@@ -114,7 +117,7 @@ function stringTargets(){
     return string===null?[]:[{string,fret:0,finger:0,midi:openStrings()[string].midi}];
   }
   const item=currentItem();
-  if(!item)return [];
+  if(!item||item.rest||item.unsupported)return [];
   if(isChord())return item.frets?guitarNotes(item,openStrings()):[];
   return [item];
 }
@@ -201,7 +204,8 @@ function selectSong(source){
   if(!source){state.song=null;state.index.songs=0;resetPractice();render();return true;}
   const chart=readChart(source.chart,source.sequence??[]);
   if(!chart.required.length)return false;
-  state.song={...source,...chart,serial:++songSerial,pass:0,checks:new Map(),playing:false};
+  const bassCharts=Object.fromEntries(Object.entries(basses).map(([id,instrument])=>[id,bassSongChart(chart,instrument)]));
+  state.song={...source,...chart,bassCharts,serial:++songSerial,pass:0,checks:new Map(),playing:false};
   state.index.songs=0;
   resetPractice();
   render();
@@ -245,11 +249,13 @@ function syncSongSummary(){
   get('song-name').textContent=song.title;
   get('song-details').textContent=[song.arrangement,song.key?'Key '+song.key:'',song.bpm?song.bpm+' BPM':''].filter(Boolean).join(' · ');
   const verified=songChecks().size;
+  const targets=bass()?'bass notes':'chords';
   get('song-progress').textContent=playingSong()?'Following '+(song.followsArrangement?'the Planning Center section order.':'the written chart order.'):
-    verified+' of '+song.required.length+' chords checked'+(songIsReady()?'. Full song unlocked.':'.');
+    verified+' of '+songRequired().length+' '+targets+' checked'+(songIsReady()?'. Full song unlocked.':'.');
   get('start-song').hidden=playingSong();
   get('start-song').disabled=!songIsReady();
   get('song-review').hidden=!playingSong();
+  get('song-review').textContent='Review '+targets;
 }
 
 function reflectControls(){
@@ -262,7 +268,7 @@ function reflectControls(){
   get('stop-mic').hidden=!pending&&!paused&&(!listening||isTuner);
   get('stop-mic').textContent=pending?'Cancel microphone':'Turn microphone off';
   get('hear').disabled=!playable||(isTuner&&tuning().string===null);
-  get('hear').textContent=isTuner||state.mode==='notes'?'Hear note':'Hear chord';
+  get('hear').textContent=isChord()?'Hear chord':'Hear note';
   get('midi').hidden=fretted||!navigator.requestMIDIAccess;
   if(midiAccess)get('midi').textContent=midiReady()?'Disconnect MIDI':'MIDI waiting · Cancel';
 }
@@ -276,14 +282,19 @@ function refreshSteps() {
   steps.classList.toggle('song-steps',isSong());
   steps.classList.toggle('bass-steps',Boolean(bass())&&state.mode==='notes');
   steps.style.setProperty('--step-count',visible.length);
-  if(bass()&&state.mode==='notes')steps.style.setProperty('--bass-columns',Math.ceil(visible.length/2));
   const buttons=visible.map((choice,column)=>{
     const index=first+column;
     const button=document.createElement('button');
     button.type='button';
     button.textContent=choice.label;
+    if(choice.alternate){
+      const alternate=document.createElement('small');
+      alternate.textContent=choice.alternate;
+      button.append(alternate);
+      button.setAttribute('aria-label',choice.label+' or '+choice.alternate);
+    }
     button.dataset.step=String(index);
-    if(choice.section)button.setAttribute('aria-label',choice.section+' · '+choice.label+' · '+(index+1)+' of '+choices.length);
+    if(choice.section)button.setAttribute('aria-label',[choice.section,choice.chordLabel,choice.label,(index+1)+' of '+choices.length].filter(Boolean).join(' · '));
     if(index===active)button.setAttribute('aria-current','step');
     button.dataset.complete=String(isSong()&&!playingSong()?songChecks().has(choice.id):state.completed.has(progressKey(index)));
     button.addEventListener('click',()=>{
@@ -295,7 +306,7 @@ function refreshSteps() {
   steps.replaceChildren(...buttons);
   const previous=get('previous'),next=get('next');
   previous.disabled=active===0;
-  next.textContent=active===choices.length-1?(playingSong()?'Finish song':isSong()?'Back to first chord':'Start over'):
+  next.textContent=active===choices.length-1?(playingSong()?'Finish song':isSong()?(bass()?'Back to first note':'Back to first chord'):'Start over'):
     isChord()?'Next chord':'Next note';
 }
 
@@ -344,12 +355,17 @@ function syncDiagram() {
   }
 }
 
-function render(){
-  const isGuitar=state.instrument==='guitar',isTuner=state.mode==='tuner',chordMode=isChord(),bassPractice=bass();
-  if(state.song?.playing&&!bassPractice&&!songIsReady()){
+function syncSongPosition(){
+  if(state.song?.playing&&!songIsReady()){
     state.song.playing=false;
     state.index.songs=0;
   }
+  if(isSong()&&state.index.songs>=lessonChoices().length)state.index.songs=0;
+}
+
+function render(){
+  const isGuitar=state.instrument==='guitar',isTuner=state.mode==='tuner',chordMode=isChord(),bassPractice=bass();
+  syncSongPosition();
   document.querySelectorAll('[data-instrument]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.instrument===state.instrument)));
   document.querySelectorAll('[data-mode]').forEach(button=>{
     button.setAttribute('aria-pressed',String(button.dataset.mode===state.mode));
@@ -359,9 +375,10 @@ function render(){
   get('workspace').hidden=isSong()&&!state.song;
   get('lesson-title').textContent=isSong()?'Song practice':isTuner?(bassPractice?'Bass tuner':'Guitar tuner'):
     chordMode?'Four-chord practice':bassPractice?'Bass notes':'G major scale';
-  get('lesson-subtitle').textContent=isSong()?'Play every required chord to unlock the full chart.':isTuner?
-    openStrings().map(targetLabel).join(' · '):chordMode?
-      (isGuitar?'Check the strings, then strum the full chord.':'Learn each chord on the keyboard.'):'Play the notes one at a time.';
+  get('lesson-subtitle').textContent=isSong()?(bassPractice?'Check the bass notes to unlock the full chart.':'Play every required chord to unlock the full chart.'):
+    isTuner?openStrings().map(targetLabel).join(' · '):chordMode?
+      (isGuitar?'Check the strings, then strum the full chord.':'Learn each chord on the keyboard.'):
+      bassPractice?'Choose a string and practice any fret.':'Play the notes one at a time.';
   if(isSong())syncSongSummary();
   if(get('workspace').hidden)return;
   get('guitar').hidden=!isFretted();
@@ -374,6 +391,15 @@ function render(){
   get('zoom').setAttribute('aria-pressed',String(state.close));
   get('tuner').hidden=!isTuner;
   get('tuning-setting').hidden=Boolean(bassPractice);
+  const stringSetting=get('bass-string-setting'),stringSelect=get('bass-string');
+  stringSetting.hidden=!(bassPractice&&state.mode==='notes');
+  if(!stringSetting.hidden){
+    if(stringSelect.dataset.instrument!==state.instrument){
+      stringSelect.replaceChildren(...openStrings().map((string,index)=>new Option(noteName(string.midi),index)));
+      stringSelect.dataset.instrument=state.instrument;
+    }
+    stringSelect.value=String(state.bassString);
+  }
   get('lesson-nav').hidden=isTuner;
   const stringLegend='Finger numbers · O open · × skip'+(isGuitar&&fingerLayout().some(note=>note.muted)?' · M mute':'');
   get('stage-hint').textContent=isTuner?'Choose an open string, or use Auto.':bassPractice?'The gold marker shows where to play.':
@@ -387,11 +413,15 @@ function render(){
   } else {
     const item=currentItem();
     const part=songStep()?.section;
-    const stage=(part?part+' · ':'')+(chordMode?'Chord ':'Note ')+(state.index[state.mode]+1)+' of '+lessonChoices().length;
-    get('practice-meta').textContent=stage;
-    get('target').textContent=chordMode?item?.label??'—':item?noteName(item.midi):'—';
+    const stage=(chordMode?'Chord ':'Note ')+(state.index[state.mode]+1)+' of '+lessonChoices().length;
+    const label=item?.label??(item?noteName(item.midi):'—');
+    const stringName=isFretted()&&item?.string!==undefined?openStrings()[item.string].label+' string':'';
+    const alternate=bassPractice&&Number.isInteger(item?.midi)&&isAccidental(item.midi)?
+      [noteName(item.midi),flatNoteName(item.midi)].find(name=>name!==label):'';
+    get('practice-meta').textContent=[part,item?.chordLabel,stage].filter(Boolean).join(' · ');
+    get('target').textContent=label;
     get('target-name').textContent=chordMode?item?.name??(item?.rest?'Rest':''):
-      isFretted()&&item?openStrings()[item.string].label+' string':'G major';
+      bassPractice?[alternate,stringName].filter(Boolean).join(' · '):stringName||'G major';
     get('guidance').textContent=practiceGuide(item);
   }
   reflectControls();
@@ -401,11 +431,11 @@ function render(){
 
 function practiceGuide(item){
   if(item?.unsupported)return 'Edit the chord text to give this chord a playable name.';
-  if(item?.rest)return 'Rest here. Continue when you’re ready for the next chord.';
+  if(item?.rest)return bass()?'Rest here. Continue when you’re ready for the next note.':'Rest here. Continue when you’re ready for the next chord.';
   if(!item||!expectedPitches().length)return 'This shape is unavailable in the selected tuning. Try Standard or play it on keyboard.';
   if(state.instrument==='piano')return isChord()?
     'Tap the highlighted keys here or hold the chord on MIDI.':'Play the highlighted key to match the note.';
-  if(state.mode==='notes'){
+  if(!isChord()){
     if(item.fret===0)return 'Pluck the '+openStrings()[item.string].label+' string open.';
     if(bass())return 'Hold the '+openStrings()[item.string].label+' string just behind fret '+item.fret+' and pluck it once.';
     return 'Place your '+fingerNames[item.finger].toLowerCase()+' finger just behind fret '+item.fret+'.';
@@ -433,7 +463,7 @@ function askForNote(prefix=''){
   }
   const placement=target.fret===0?'open':'fret '+target.fret;
   const instruction=release&&release.quiet<2?'Silence the previous chord, then pluck ':'Pluck ';
-  say(prefix+instruction+openStrings()[target.string].label+' · '+placement+' · '+noteName(target.midi)+'.',prefix?'correct':'idle');
+  say(prefix+instruction+openStrings()[target.string].label+' · '+placement+' · '+(target.label??noteName(target.midi))+'.',prefix?'correct':'idle');
 }
 
 function finishPractice(text){
@@ -442,7 +472,7 @@ function finishPractice(text){
   const key=progressKey();
   if(!state.completed.has(key)){
     const item=currentItem();
-    const target=progressLabel(isChord()?item.label:noteName(item.midi),60);
+    const target=progressLabel(item.label??noteName(item.midi),60);
     activity.record(isChord()?'chord-verified':'note-verified',{target,...(isSong()?songProgress():{})});
   }
   state.completed.add(key);
@@ -756,9 +786,11 @@ for(const button of document.querySelectorAll('[data-instrument]')){
     const playingBass=Boolean(bass());
     if(!modeAvailable(state.mode))state.mode=playingBass?'notes':'chords';
     if(wasBass||playingBass){
+      state.bassString=0;
       state.index.notes=0;
       state.index.tuner=0;
     }
+    syncSongPosition();
     if(wasBass!==playingBass&&input.state!=='off')input.stop();
     resetPractice();
     if(state.mode==='tuner')updateTuner(null);
@@ -771,6 +803,12 @@ const presetSelect=get('tuning-preset');
 presetSelect.replaceChildren(...tunings.map(item=>new Option(item.label,item.id)));
 presetSelect.value=state.preset.id;
 presetSelect.addEventListener('change',changeTuning);
+get('bass-string').addEventListener('change',event=>{
+  state.bassString=Number(event.target.value);
+  state.index.notes=0;
+  resetPractice();
+  render();
+});
 const songPicker=setUpSongPicker(selectSong,activity.disconnect);
 get('start-song').addEventListener('click',playSong);
 get('song-review').addEventListener('click',reviewSong);
@@ -791,4 +829,4 @@ try {
   get('scene-status').textContent='3D needs WebGL. The fingering guide and practice tools are still available.';
 }
 if(location.hash==='#songs')setMode('songs');
-else {say(idleText());render();}
+else {updateTuner(null);say(idleText());render();}

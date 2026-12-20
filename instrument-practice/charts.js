@@ -60,6 +60,7 @@ export function parseChord(token) {
   return {
     id:[root,entry.label,bassPitch].join(':'),
     label:glyph(head+accidental)+suffixLabel+(bass&&bassPitch!==root?'/'+glyph(bass+alteredBass):''),
+    bassName:glyph(bass?bass+alteredBass:head+accidental),
     root,bass:bassPitch,tones,
     optionalFifth:tones.length>=4&&entry.intervals.includes(7)?(root+7)%12:null
   };
@@ -142,6 +143,31 @@ export function readChart(text, arrangementOrder=[]) {
   const steps=arranged.flatMap(({label,events},index)=>events.map(chord=>({chord,section:label,sectionIndex:index})));
   const required=[...new Map(steps.filter(({chord})=>!chord.rest).map(({chord})=>[chord.id,chord])).values()];
   return {steps,required,followsArrangement,usedChartOrder:ordered.length>0&&!followsArrangement};
+}
+
+export function bassSongChart(chart, instrument) {
+  const pitchesByClass=new Map();
+  for(const string of instrument.notesByString){
+    for(const note of string.slice(0,5)){
+      const pitchClass=note.midi%12;
+      if(!pitchesByClass.has(pitchClass))pitchesByClass.set(pitchClass,note);
+    }
+  }
+  const required=new Map();
+  const steps=chart.steps.map(step=>{
+    const chord=step.chord;
+    if(chord.rest)return step;
+    let target=chord;
+    if(!chord.unsupported){
+      const note=pitchesByClass.get(chord.bass);
+      const accidental=chord.bassName.endsWith('♭')?-1:chord.bassName.endsWith('♯')?1:0;
+      const label=chord.bassName+(Math.floor((note.midi-accidental)/12)-1);
+      target={...note,id:'bass:'+chord.bass,label,chordLabel:chord.label};
+    }
+    if(!required.has(target.id))required.set(target.id,target);
+    return {...step,chord:target};
+  });
+  return {steps,required:[...required.values()]};
 }
 
 export const sampleSong={

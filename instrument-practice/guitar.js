@@ -1,7 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
 import { createFrettingHand } from './fretting-hand.js';
 import { paint,solid,stock,rod,ellipsoid,inset,extrude,polygon } from './instrument-mesh.js';
-import { buildBass } from './bass-model.js';
+import { buildBass } from './bass-model.js?v=2';
+import { basses } from './music.js?v=5';
 
 const nutX=-4.12, saddleX=3.72, scaleLength=saddleX-nutX;
 const stringHeight=.290;
@@ -225,9 +226,13 @@ export function createGuitarView(container, markers) {
     const span=bass?(zoom?4.93:small?11.92:13.05):zoom?5.15:small?7.6:12.00;
     const distance=span/(2*Math.tan(camera.fov*Math.PI/360)*aspect);
     camera.aspect=aspect;
-    const rise=bass ? .94 : zoom ? .73 : .87;
-    const depth=bass ? .342 : zoom ? .683 : .493;
-    camera.position.set(target+(zoom?.30:.46),.20+distance*rise,distance*depth);
+    if(bass){
+      camera.up.set(0,0,-1);
+      camera.position.set(target,.20+distance,0);
+    } else {
+      camera.up.set(0,1,0);
+      camera.position.set(target+(zoom?.30:.46),.20+distance*(zoom?.73:.87),distance*(zoom?.683:.493));
+    }
     camera.lookAt(target,.20,0);
     if(bass&&small&&!zoom)camera.rotateZ(.32);
     camera.updateProjectionMatrix();
@@ -253,7 +258,7 @@ export function createGuitarView(container, markers) {
   function setShape(targets, showHand, close, pluck, nextInstrument='guitar') {
     const changed=nextInstrument!==instrument;
     if(changed){
-      if(!instrumentModels.has(nextInstrument))instrumentModels.set(nextInstrument,buildBass(scene,nextInstrument==='bass5'));
+      if(!instrumentModels.has(nextInstrument))instrumentModels.set(nextInstrument,buildBass(scene,basses[nextInstrument]));
       model.root.visible=false;
       instrument=nextInstrument;
       model=instrumentModels.get(instrument);

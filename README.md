@@ -22,7 +22,7 @@ The host's secret settings can supply `PlanningCenter__ClientId` and `PlanningCe
 3. Put that exact value in the `PracticeRoom.AdminUsers` array in the server's `appsettings.Production.json`. For a one-person admin dashboard, put just your account key in the array. Host settings can also supply it as `PracticeRoom__AdminUsers__0`.
 4. Reload Practice Room and open **Admin dashboard** or go to `/admin` directly. An empty allowlist denies access to every account.
 
-For local testing, set `PracticeRoom:AdminUsers:0` in Visual Studio's **Manage User Secrets**. The localhost test catalog uses `4001:401` and creates a separate `App_Data/practice-room-test.db` by default.
+For local debugging, run the **Practice Room** profile and connect through **Songs**. Open [the local account endpoint](http://localhost:5081/api/practice/account) in the same browser. Copy the complete `accountKey` in `organizationId:personId` format into the first entry in `PracticeRoom.AdminUsers` in Visual Studio's **Manage User Secrets**. You can also set that entry with `dotnet user-secrets set "PracticeRoom:AdminUsers:0" "organizationId:personId" --project practice-room-server`. The localhost test catalog uses `4001:401` and creates a separate `App_Data/practice-room-test.db` by default.
 
 The dashboard shows errors, verified notes and chords, song walkthroughs, and time spent in each feature. Usage and progress are recorded for signed-in Planning Center users. Active time is estimated from visible practice with recent input. Chart content and microphone audio stay out of the database.
 

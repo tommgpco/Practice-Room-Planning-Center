@@ -73,7 +73,8 @@ internal static class PracticeActivity
             entry.Instrument is not ("guitar" or "piano" or "bass4" or "bass5") || !ValidLabel(entry.Tuning, 40) ||
             !ValidLabel(entry.Target, 60) || !ValidLabel(entry.Song, 160) || !ValidLabel(entry.Arrangement, 160))
             return false;
-        if ((entry.Instrument is "bass4" or "bass5") && entry.Feature is not ("notes" or "tuner"))
+        var bass = entry.Instrument is "bass4" or "bass5";
+        if (bass && entry.Feature == "chords")
             return false;
 
         if (entry.Kind == "activity")
@@ -83,8 +84,8 @@ internal static class PracticeActivity
 
         return entry.Kind switch
         {
-            "chord-verified" => entry.Feature is "chords" or "songs" && !string.IsNullOrWhiteSpace(entry.Target),
-            "note-verified" => entry.Feature == "notes" && !string.IsNullOrWhiteSpace(entry.Target),
+            "chord-verified" => !bass && (entry.Feature is "chords" or "songs") && !string.IsNullOrWhiteSpace(entry.Target),
+            "note-verified" => (entry.Feature == "notes" || bass && entry.Feature == "songs") && !string.IsNullOrWhiteSpace(entry.Target),
             "song-started" or "song-finished" => entry.Feature == "songs" && !string.IsNullOrWhiteSpace(entry.Song) && entry.Target is null,
             _ => false
         };
