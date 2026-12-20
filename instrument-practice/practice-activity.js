@@ -1,4 +1,4 @@
-export function trackPractice(context,adminLink) {
+export function trackPractice(context,adminLink,progressLink) {
   const api=new URL('./api/practice/',import.meta.url);
   const idleLimit=60_000;
   let disconnected=false,lastInteraction=-Infinity,sampledAt=performance.now();
@@ -9,12 +9,14 @@ export function trackPractice(context,adminLink) {
     .then(response=>response.ok?response.json():null)
     .then(identity=>{
       adminLink.hidden=disconnected||identity?.isAdmin!==true;
+      progressLink.hidden=disconnected||!identity?.accountKey;
       return identity;
     }).catch(()=>null);
 
   function disconnect() {
     disconnected=true;
     adminLink.hidden=true;
+    progressLink.hidden=true;
   }
 
   function touch() {
@@ -61,6 +63,7 @@ export function trackPractice(context,adminLink) {
   window.addEventListener('focus',attentionChanged);
   window.addEventListener('blur',attentionChanged);
   window.addEventListener('pagehide',flush);
+  progressLink.addEventListener('click',flush);
   window.setInterval(flush,15_000);
 
   return {record,touch,flush,disconnect};

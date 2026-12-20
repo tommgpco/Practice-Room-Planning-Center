@@ -1,4 +1,4 @@
-import { parseChord } from './charts.js?v=2';
+import { parseChord } from './charts.js?v=3';
 
 const roots=['C','C#','Db','D','D#','Eb','E','F','F#','Gb','G','G#','Ab','A','A#','Bb','B'];
 const qualities=[

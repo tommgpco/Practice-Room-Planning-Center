@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Practice guitar and keyboard chord shapes, learn bass notes, and tune your guitar or bass.">
+  <meta name="description" content="Practice guitar and keyboard chords, learn bass and trumpet notes, and tune your instrument.">
   <title>Practice Room</title>
-  <link rel="stylesheet" href="./style.css?v=9">
+  <link rel="stylesheet" href="./style.css?v=10">
 </head>
 <body>
   <main class="room">
@@ -13,13 +13,17 @@
       <div class="title">
         <p>Instrument library</p>
         <h1>Practice Room</h1>
-        <a class="admin-link" id="practice-admin" href="./admin" hidden>Admin dashboard</a>
+        <div class="account-links">
+          <a id="practice-progress" href="./progress" hidden>My Progress</a>
+          <a id="practice-admin" href="./admin" hidden>Admin dashboard</a>
+        </div>
       </div>
       <div class="segmented instruments" aria-label="Instrument">
         <button type="button" data-instrument="guitar" aria-pressed="true">Acoustic guitar</button>
         <button type="button" data-instrument="bass4" aria-pressed="false">4-string bass</button>
         <button type="button" data-instrument="bass5" aria-pressed="false">5-string bass</button>
         <button type="button" data-instrument="piano" aria-pressed="false">Keyboard</button>
+        <button type="button" data-instrument="trumpet" aria-pressed="false">B♭ trumpet</button>
       </div>
     </header>
 
@@ -33,8 +37,14 @@
         <button type="button" data-mode="notes" aria-pressed="false">Notes</button>
         <button type="button" data-mode="tuner" aria-pressed="true">Tuner</button>
         <button type="button" data-mode="songs" aria-pressed="false">Songs</button>
+        <button type="button" data-mode="long-tones" aria-pressed="false" hidden>Long tones</button>
       </div>
     </header>
+
+    <div class="capo-setting tuning-setting" id="capo-setting">
+      <label for="capo-fret">Capo</label>
+      <select id="capo-fret"></select>
+    </div>
 
     <section id="song-panel" class="song-panel" aria-label="Song library" hidden>
       <div class="song-actions">
@@ -98,6 +108,9 @@
               <div id="keys" class="keys" aria-label="Playable piano keys"></div>
             </div>
           </div>
+          <div id="trumpet" class="guitar-view" hidden>
+            <p id="trumpet-status" class="scene-status">Loading the trumpet…</p>
+          </div>
           <p id="stage-hint" class="stage-hint">Choose an open string, or use Auto.</p>
         </section>
         <div id="steps" class="steps" aria-label="Lesson steps"></div>
@@ -116,6 +129,16 @@
         </div>
         <div id="fingering" class="fingering" aria-label="Strings and frets" hidden></div>
         <div id="piano-notes" class="piano-notes" aria-label="Target piano notes" hidden></div>
+        <div id="valve-guide" class="valve-guide" role="group" aria-label="Trumpet valves" hidden>
+          <span><strong>Valve 1</strong><small>Open</small></span>
+          <span><strong>Valve 2</strong><small>Open</small></span>
+          <span><strong>Valve 3</strong><small>Open</small></span>
+        </div>
+        <div id="long-tone" class="long-tone" hidden>
+          <label for="long-tone-progress">Steady hold</label>
+          <span id="long-tone-time">0.0 seconds</span>
+          <progress id="long-tone-progress" max="3" value="0"></progress>
+        </div>
         <div id="tuner" class="tuner">
           <div class="tuning-setting" id="tuning-setting">
             <label for="tuning-preset">Tuning</label>
@@ -129,6 +152,17 @@
             <label for="mic-level">Mic level</label>
             <meter min="0" max="100" value="0" id="mic-level"></meter>
           </div>
+        </div>
+        <div class="audio-settings tuning-setting">
+          <label for="audio-input">Audio input</label>
+          <select id="audio-input"><option value="">System default</option></select>
+          <p id="audio-input-hint" class="setting-hint">Enable audio input to see device names.</p>
+        </div>
+        <div class="monitor-controls" id="monitor-controls" hidden>
+          <button class="control secondary" type="button" id="monitor-input" aria-pressed="false" disabled>Monitor to speakers</button>
+          <label for="monitor-volume">Monitor volume</label>
+          <input type="range" id="monitor-volume" min="0" max="75" value="15" disabled>
+          <p class="setting-hint">Use a direct USB instrument input for speaker monitoring.</p>
         </div>
         <div class="play-actions">
           <button class="control secondary" id="hear" type="button" disabled>Hear note</button>
@@ -162,7 +196,7 @@
         'Open this page through GitHub Pages or a local web server. Setup steps are in the README.';
     }
   </script>
-  <script type="module" src="./main.js?v=9"></script>
+  <script type="module" src="./main.js?v=10"></script>
   <script type="module" src="./site-feedback.js"></script>
 </body>
 </html>

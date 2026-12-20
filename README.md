@@ -1,6 +1,6 @@
 # Practice Room
 
-Practice Room is a guitar, bass, and keyboard practice app with Planning Center song charts. See the [Practice Room guide](instrument-practice/README.md) for local testing, OAuth registration, and the built-in test catalog.
+Practice Room is a guitar, bass, keyboard, and trumpet practice app with Planning Center song charts. See the [Practice Room guide](instrument-practice/README.md) for local testing, OAuth registration, and the built-in test catalog.
 
 ## OAuth credentials in development
 
@@ -25,6 +25,8 @@ The host's secret settings can supply `PlanningCenter__ClientId` and `PlanningCe
 For local debugging, run the **Practice Room** profile and connect through **Songs**. Open [the local account endpoint](http://localhost:5081/api/practice/account) in the same browser. Copy the complete `accountKey` in `organizationId:personId` format into the first entry in `PracticeRoom.AdminUsers` in Visual Studio's **Manage User Secrets**. You can also set that entry with `dotnet user-secrets set "PracticeRoom:AdminUsers:0" "organizationId:personId" --project practice-room-server`. The localhost test catalog uses `4001:401` and creates a separate `App_Data/practice-room-test.db` by default.
 
 The dashboard shows errors, verified notes and chords, song walkthroughs, and time spent in each feature. Usage and progress are recorded for signed-in Planning Center users. Active time is estimated from visible practice with recent input. Chart content and microphone audio stay out of the database.
+
+Any signed-in user can open **My Progress** from the Practice Room header. It shows their own active time, verified notes and chords, song walkthroughs, feature usage, and practice history. They can choose the last 7, 30, or 90 days or view all time.
 
 ## Feedback and weekly email
 

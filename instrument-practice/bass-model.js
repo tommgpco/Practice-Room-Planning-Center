@@ -18,7 +18,7 @@ function bodyOutline(jazz) {
     [1.36,-.81,1.65,-.52,1.38,-.40]
   ]:[
     [1.03,.31,.83,.55,.63,.86], [.46,1.12,.31,1.23,.18,1.25],
-    [.03,1.31,.14,1.46,.41,1.45], [.95,1.39,1.11,1.14,1.55,1.05],
+    [.01,1.36,.13,1.55,.41,1.48], [.95,1.36,1.11,1.14,1.55,1.05],
     [2.16,.89,2.71,1.38,3.38,1.43], [4.30,1.55,4.90,1.11,5.02,.44],
     [5.21,-.31,4.97,-1.07,4.40,-1.38], [3.69,-1.58,3.08,-1.38,2.46,-1.19],
     [1.91,-1.02,1.71,-1.16,1.42,-1.27], [1.15,-1.38,.97,-1.23,1.17,-1.05],
@@ -33,7 +33,7 @@ function burstFinish(outline,bounds,jazz) {
   const [left,right,low,high]=bounds;
   return paint((ctx,w,h)=>{
     const center=ctx.createRadialGradient(w*.61,h*.50,8,w*.61,h*.50,w*.71);
-    const shades=jazz?['#df9b46','#b76027','#762421']:['#795a45','#503b32','#231a21'];
+    const shades=jazz?['#df9b46','#b76027','#762421']:['#ffd15a','#e88725','#a34018'];
     for(const [index,color] of shades.entries())center.addColorStop(index/(shades.length-1),color);
     ctx.fillStyle=center;
     ctx.fillRect(0,0,w,h);
@@ -41,8 +41,8 @@ function burstFinish(outline,bounds,jazz) {
     // A straight alder grain and a figured maple grain read differently under the stage lights.
     for(let index=0;index<410;index++){
       const y=((index*8791)%811)/811*h,depth=index%9;
-      const wave=jazz?depth*.34:depth*1.7;
-      ctx.strokeStyle=index%3?(jazz?'#67351922':'#17111432'):(jazz?'#ffdc8a27':'#c9a77b27');
+      const wave=jazz?depth*.34:depth*3.5;
+      ctx.strokeStyle=index%3?(jazz?'#67351922':'#88371443'):(jazz?'#ffdc8a27':'#fff5be51');
       ctx.lineWidth=.35+depth*.14;
       ctx.beginPath();
       ctx.moveTo(0,y);
@@ -59,11 +59,11 @@ function burstFinish(outline,bounds,jazz) {
     edge.closePath();
     ctx.lineJoin='round';
     ctx.filter='blur(24px)';
-    ctx.lineWidth=h*(jazz ? .47 : .49);
-    ctx.strokeStyle=jazz?'#8c301c':'#20191c';
+    ctx.lineWidth=h*(jazz ? .47 : .39);
+    ctx.strokeStyle=jazz?'#8c301c':'#8b3519';
     ctx.stroke(edge);
     ctx.filter='blur(13px)';
-    ctx.lineWidth=h*.21;
+    ctx.lineWidth=h*(jazz ? .21 : .17);
     ctx.strokeStyle=jazz?'#141318':'#100f13';
     ctx.stroke(edge);
   },1024,672);
@@ -133,8 +133,9 @@ export function buildBass(scene,instrument) {
   const hardware=jazz?chrome:material('#24262a',.29,{metalness:.42});
   const strings=material('#d2c9b6',.35,{metalness:.55});
   const maple=material('#bc8751',.45);
-  const fretboard=material('#392721',.59);
+  const fretboard=material(jazz?'#392721':'#d6a463',.59);
   const pearl=material('#eee3ca',.34);
+  const inlays=jazz?pearl:material('#2c211a',.62);
 
   const outline=bodyOutline(jazz),bounds=[0,5.30,-1.73,1.79];
   const lacquer=material('#ffffff',.31,{map:burstFinish(outline,bounds,jazz)});
@@ -154,7 +155,7 @@ export function buildBass(scene,instrument) {
     if([3,5,7,9,12,15,17,19,21].includes(fret)){
       for(const z of fret===12?[-width*.48,width*.48]:[0]){
         const dotX=(x+fretX(fret-1))*.5;
-        ellipsoid(root,pearl,[dotX,.245,z],[.040,.006,.040]);
+        ellipsoid(root,inlays,[dotX,.245,z],[.040,.006,.040]);
       }
     }
   }
@@ -185,14 +186,15 @@ export function buildBass(scene,instrument) {
   const head=headOutline(jazz);
   extrude(root,jazz?maple:black,head,-.11,.25,.027);
   if(!jazz)inset(root,material('#11121a',.76),head,.170,[-6.8,-4.6,-.52,.52]);
+  const fourStringTuners=[[-4.99,-.29],[-5.49,-.27],[-5.78,.23],[-5.18,.31]];
   for(let i=0;i<count;i++){
-    const x=(jazz?-4.96:-4.92)-i*(jazz ? .366 : .423);
-    const z=-.29+i*(jazz ? -.012 : .012);
+    const [x,z]=jazz?[-4.96-i*.366,-.29-i*.012]:fourStringTuners[i];
+    const side=Math.sign(z);
     const tuningMaterial=jazz?chrome:hardware;
     solid(root,new THREE.CylinderGeometry(.080,.082,.041,20),tuningMaterial,x,.181,z);
     solid(root,new THREE.CylinderGeometry(.037,.039,.087,14),tuningMaterial,x,.214,z);
-    rod(root,[x,.092,z],[x,.088,z-.23],.035,tuningMaterial);
-    ellipsoid(root,tuningMaterial,[x,.088,z-.257],jazz?[.122,.037,.076]:[.084,.039,.065]);
+    rod(root,[x,.092,z],[x,.088,z+side*.23],.035,tuningMaterial);
+    ellipsoid(root,tuningMaterial,[x,.088,z+side*.257],jazz?[.122,.037,.076]:[.084,.039,.065]);
 
     const gauge=(jazz?[.020,.017,.014,.011,.009]:[.017,.014,.011,.009])[i];
     const nut=[nutX,stringHeight,stringZ(i,nutX)],saddle=[saddleX,stringHeight,stringZ(i,saddleX)];

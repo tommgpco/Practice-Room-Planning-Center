@@ -1,4 +1,4 @@
-import { sampleSong } from './charts.js?v=2';
+import { sampleSong } from './charts.js?v=3';
 import { setUpChordBuilder } from './chord-builder.js';
 
 export function setUpSongPicker(selectSong,onDisconnect) {

@@ -39,14 +39,27 @@ internal static class PracticeActivity
 
         app.MapGet("/admin", (int? days, int? errorPage, int? progressPage, PracticeStore store) =>
         {
-            var range = days is 0 or 30 or 90 ? days.Value : 7;
+            var range = PracticeRange(days);
             var errors = Math.Max(1, errorPage ?? 1);
             var progress = Math.Max(1, progressPage ?? 1);
-            var since = range == 0 ? 0 : DateTimeOffset.UtcNow.AddDays(-range).ToUnixTimeSeconds();
-            var overview = store.ReadOverview(since, errors, progress);
+            var overview = store.ReadOverview(PracticeSince(range), errors, progress);
             return Results.Content(PracticeAdminPage.Render(overview, range, errors, progress), "text/html; charset=utf-8");
         }).RequireAuthorization(AdminPolicy);
+
+        app.MapGet("/progress", (HttpContext context, int? days, int? page, PracticeStore store) =>
+        {
+            if (FindSession(context)?.Identity is not { } identity)
+                return Results.Unauthorized();
+            var range = PracticeRange(days);
+            var currentPage = Math.Max(1, page ?? 1);
+            var progress = store.ReadPersonalProgress(identity, PracticeSince(range), currentPage);
+            return Results.Content(PracticeAdminPage.RenderPersonal(progress, identity.Name, range, currentPage), "text/html; charset=utf-8");
+        }).RequireAuthorization();
     }
+
+    private static int PracticeRange(int? days) => days is 0 or 30 or 90 ? days.Value : 7;
+
+    private static long PracticeSince(int days) => days == 0 ? 0 : DateTimeOffset.UtcNow.AddDays(-days).ToUnixTimeSeconds();
 
     public static string DatabasePath(WebApplicationBuilder builder, bool testCatalog)
     {
@@ -69,12 +82,14 @@ internal static class PracticeActivity
 
     private static bool ValidEvent(PracticeEvent entry)
     {
-        if (entry.EventId == Guid.Empty || entry.Feature is not ("chords" or "notes" or "tuner" or "songs") ||
-            entry.Instrument is not ("guitar" or "piano" or "bass4" or "bass5") || !ValidLabel(entry.Tuning, 40) ||
+        if (entry.EventId == Guid.Empty || entry.Feature is not ("chords" or "notes" or "tuner" or "songs" or "long-tones") ||
+            entry.Instrument is not ("guitar" or "piano" or "bass4" or "bass5" or "trumpet") || !ValidLabel(entry.Tuning, 40) ||
             !ValidLabel(entry.Target, 60) || !ValidLabel(entry.Song, 160) || !ValidLabel(entry.Arrangement, 160))
             return false;
         var bass = entry.Instrument is "bass4" or "bass5";
-        if (bass && entry.Feature == "chords")
+        var trumpet = entry.Instrument == "trumpet";
+        if (bass && entry.Feature == "chords" || trumpet && entry.Feature is ("chords" or "songs") ||
+            !trumpet && entry.Feature == "long-tones")
             return false;
 
         if (entry.Kind == "activity")
@@ -85,7 +100,7 @@ internal static class PracticeActivity
         return entry.Kind switch
         {
             "chord-verified" => !bass && (entry.Feature is "chords" or "songs") && !string.IsNullOrWhiteSpace(entry.Target),
-            "note-verified" => (entry.Feature == "notes" || bass && entry.Feature == "songs") && !string.IsNullOrWhiteSpace(entry.Target),
+            "note-verified" => (entry.Feature is "notes" or "long-tones" || bass && entry.Feature == "songs") && !string.IsNullOrWhiteSpace(entry.Target),
             "song-started" or "song-finished" => entry.Feature == "songs" && !string.IsNullOrWhiteSpace(entry.Song) && entry.Target is null,
             _ => false
         };
@@ -97,6 +112,7 @@ internal static class PracticeActivity
     public static string InstrumentName(string instrument) => instrument switch
     {
         "guitar" => "Guitar", "piano" => "Keyboard", "bass4" => "4-string bass", "bass5" => "5-string bass",
+        "trumpet" => "B♭ trumpet",
         _ => instrument
     };
 }

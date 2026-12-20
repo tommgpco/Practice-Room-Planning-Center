@@ -115,7 +115,7 @@ if (settings.Enabled)
         {
             PracticeErrorLogging.Record(context.HttpContext, 400, "Planning Center sign-in", context.Failure);
             context.HandleResponse();
-            context.Response.Redirect("/?planning-center=connection-error#songs");
+            context.Response.Redirect("/?planning-center=connection-error");
             return Task.CompletedTask;
         };
     });
@@ -140,10 +140,11 @@ app.Use(async (context, next) =>
         if (settings.Enabled)
             context.Request.Scheme = origin.Scheme;
     }
+    var statsPage = context.Request.Path.StartsWithSegments("/admin") || context.Request.Path.StartsWithSegments("/progress");
     if (context.Request.Path.StartsWithSegments("/api/planning-center") || context.Request.Path.StartsWithSegments("/api/practice") ||
-        context.Request.Path.StartsWithSegments("/api/feedback") || context.Request.Path.StartsWithSegments("/admin"))
+        context.Request.Path.StartsWithSegments("/api/feedback") || statsPage)
         context.Response.Headers.CacheControl = "no-store";
-    if (context.Request.Path.StartsWithSegments("/admin"))
+    if (statsPage)
         context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'";
     await next();
 });
@@ -159,8 +160,8 @@ if (testCatalog)
     app.MapGet(testAuthorizationPath, (HttpRequest request) => PlanningCenterTestCatalog.Authorize(request, callbackPath));
 
 app.MapGet("/auth/planning-center/connect", () => settings.Enabled
-    ? Results.Challenge(new AuthenticationProperties { RedirectUri = "/#songs" }, [providerScheme])
-    : Results.Redirect("/?planning-center=setup-required#songs"));
+    ? Results.Challenge(new AuthenticationProperties { RedirectUri = "/?planning-center=connected" }, [providerScheme])
+    : Results.Redirect("/?planning-center=setup-required"));
 
 app.MapPost("/auth/planning-center/disconnect", async (HttpContext context, IMemoryCache cache) =>
 {

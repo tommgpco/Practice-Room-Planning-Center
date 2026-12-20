@@ -1,4 +1,4 @@
-import { frequency } from './music.js?v=5';
+import { frequency } from './music.js?v=6';
 
 export const quietInput = .00055;
 
@@ -106,6 +106,9 @@ export class PitchInput {
     this.timer=null;
     this.context=null;
     this.stream=null;
+    this.activeDeviceId='';
+    this.monitorGain=null;
+    this.monitoring=false;
     this.chordPitches=null;
     this.detectStrum=null;
     this.minimumLevel=quietInput;
@@ -114,6 +117,15 @@ export class PitchInput {
   listenForChord(pitches) {
     this.chordPitches=pitches;
     this.detectStrum=null;
+  }
+
+  setMonitoring(enabled, level=0) {
+    this.monitoring=Boolean(enabled&&this.state==='live'&&this.monitorGain);
+    if(!this.monitorGain)return;
+    const gain=this.monitorGain.gain,now=this.context.currentTime;
+    gain.cancelScheduledValues(now);
+    if(this.monitoring)gain.setTargetAtTime(Math.min(.75,Math.max(0,level)),now,.02);
+    else gain.setValueAtTime(0,now);
   }
 
   report(state,message='') {
@@ -128,7 +140,7 @@ export class PitchInput {
     });
   }
 
-  async start({bass=false}={}) {
+  async start({bass=false,deviceId=''}={}) {
     if(this.state==='asking'||this.state==='live')return;
     if(!navigator.mediaDevices?.getUserMedia){
       this.report('error','Microphone access needs HTTPS or localhost.');
@@ -146,12 +158,13 @@ export class PitchInput {
       const context = new AudioContext();
       this.context=context;
       void context.resume().catch(()=>{});
-      const stream=await openMicrophone();
+      const stream=await openMicrophone(deviceId);
       if(request!==this.request){
         for(const track of stream.getTracks())track.stop();
         return;
       }
       this.stream=stream;
+      this.activeDeviceId=deviceId;
       const source=context.createMediaStreamSource(stream);
       const lowCut=context.createBiquadFilter();
       lowCut.type='highpass';
@@ -168,6 +181,11 @@ export class PitchInput {
       silent.gain.value=0;
       // Keep the analysis on a live audio path without playing the mic back.
       source.connect(lowCut).connect(highCut).connect(analyser).connect(chordAnalyser).connect(silent).connect(context.destination);
+      if(deviceId){
+        this.monitorGain=context.createGain();
+        this.monitorGain.gain.value=0;
+        lowCut.connect(this.monitorGain).connect(context.destination);
+      }
       const samples=new Float32Array(analyser.fftSize);
       const recentSamples=samples.subarray(samples.length-1024);
       const spectrum=new Float32Array(chordAnalyser.frequencyBinCount);
@@ -210,7 +228,7 @@ export class PitchInput {
       },44);
       stream.getAudioTracks()[0]?.addEventListener('ended',()=>{
         if(request!==this.request)return;
-        this.stop('error','The microphone disconnected.');
+        this.stop('error','The audio input disconnected. Choose an input and start listening again.');
       },{once:true});
       const reportContext=()=>{
         if(request!==this.request)return;
@@ -218,12 +236,17 @@ export class PitchInput {
           if(roomLevel===null)this.report('asking','Measuring the room’s background sound…');
           else this.report('live');
         }
-        else this.report('paused','Tap Resume microphone to start listening.');
+        else {
+          this.setMonitoring(false);
+          this.report('paused','Tap Resume microphone to start listening.');
+        }
       };
       context.addEventListener('statechange',reportContext);
       reportContext();
     } catch(error) {
-      if(request===this.request)this.stop('error',micFailure[error.name]??'Could not start the microphone. Try again.');
+      const missing=deviceId&&['OverconstrainedError','NotFoundError'].includes(error.name);
+      if(request===this.request)this.stop('error',missing?'The selected input is unavailable. Choose an input and try again.':
+        micFailure[error.name]??'Could not start the microphone. Try again.');
     }
   }
 
@@ -231,6 +254,10 @@ export class PitchInput {
     ++this.request;
     window.clearInterval(this.timer);
     this.timer=null;
+    this.setMonitoring(false);
+    this.monitorGain?.disconnect();
+    this.activeDeviceId='';
+    this.monitorGain=null;
     for(const track of this.stream?.getTracks()??[])track.stop();
     this.stream=null;
     if(this.context&&this.context.state!=='closed')this.context.close().catch(()=>{});
@@ -240,15 +267,16 @@ export class PitchInput {
   }
 }
 
-async function openMicrophone() {
+async function openMicrophone(deviceId) {
+  const device=deviceId?{deviceId:{exact:deviceId}}:null;
   try {
     return await navigator.mediaDevices.getUserMedia({
-      audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},
+      audio:{...device,echoCancellation:false,noiseSuppression:false,autoGainControl:false},
       video:false
     });
   } catch (error) {
     if(error.name!=='OverconstrainedError')throw error;
-    return navigator.mediaDevices.getUserMedia({audio:true,video:false});
+    return navigator.mediaDevices.getUserMedia({audio:device??true,video:false});
   }
 }
 
@@ -262,7 +290,22 @@ export async function hearNotes(pitches, instrument) {
     const start=ctx.currentTime+.022+(instrument==='guitar'?index*.063:0);
     const hz=frequency(midi);
     if(instrument==='piano')strike(ctx,hz,start,pitches.length);
+    else if(instrument==='trumpet')brassTone(ctx,hz,start);
     else pluck(ctx,hz,start,pitches.length,instrument!=='guitar');
+  }
+}
+
+function brassTone(ctx,hz,start) {
+  for(const [harmonic,level] of [[1,.20],[2,.087],[3,.048],[4,.024],[5,.014]]){
+    const oscillator=ctx.createOscillator(),envelope=ctx.createGain();
+    oscillator.frequency.value=hz*harmonic;
+    envelope.gain.setValueAtTime(0,start);
+    envelope.gain.linearRampToValueAtTime(level,start+.055);
+    envelope.gain.setValueAtTime(level,start+.68);
+    envelope.gain.linearRampToValueAtTime(0,start+.83);
+    oscillator.connect(envelope).connect(ctx.destination);
+    oscillator.start(start);
+    oscillator.stop(start+.84);
   }
 }
 

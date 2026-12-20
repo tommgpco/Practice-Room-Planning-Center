@@ -1,3 +1,5 @@
+import { pitchClass } from './music.js?v=6';
+
 const pitches={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
 const qualities=new Map();
 
@@ -64,6 +66,11 @@ export function parseChord(token) {
     root,bass:bassPitch,tones,
     optionalFifth:tones.length>=4&&entry.intervals.includes(7)?(root+7)%12:null
   };
+}
+
+export function transposeChordLabel(chord,semitones) {
+  return chord.label.replace(/^[A-G][♯♭]?/,pitchClass(chord.root+semitones))
+    .replace(/\/[A-G][♯♭]?$/,'/'+pitchClass(chord.bass+semitones));
 }
 
 const sectionAlias={v:'verse',c:'chorus',pc:'pre chorus',b:'bridge',i:'intro',o:'outro',t:'tag'};

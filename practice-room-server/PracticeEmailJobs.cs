@@ -68,7 +68,7 @@ internal sealed record PracticeWeek(DateOnly FirstDay, DateOnly LastDay, long St
             report.AppendLine("No signed-in activity this week.");
         foreach (var feature in usage.Features)
         {
-            var name = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(feature.Feature);
+            var name = feature.Feature == "long-tones" ? "Long tones" : CultureInfo.InvariantCulture.TextInfo.ToTitleCase(feature.Feature);
             var instrument = PracticeActivity.InstrumentName(feature.Instrument);
             var users = feature.Users == 1 ? "1 user" : $"{feature.Users:N0} users";
             report.AppendLine($"{name} · {instrument} · {users} · {Duration(feature.ActiveSeconds)}");

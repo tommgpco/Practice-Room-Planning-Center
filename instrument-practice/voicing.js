@@ -1,5 +1,5 @@
-import { chords, strings } from './music.js?v=5';
-import { parseChord } from './charts.js?v=2';
+import { acousticFretCount, chords, strings } from './music.js?v=6';
+import { parseChord } from './charts.js?v=3';
 
 const standardShapes=new Map(chords.map(chord=>[parseChord(chord.label).id,chord]));
 const bMajorTriad={label:'B',name:'B major',frets:[-1,-1,-1,4,4,2],fingers:[0,0,0,2,3,1]};
@@ -12,26 +12,28 @@ export function keyboardVoicing(chord) {
   return [...new Set([bass,...chord.tones.map(tone=>bass+(tone-chord.bass+12)%12)])].sort((a,b)=>a-b);
 }
 
-export function guitarVoicing(chord, tuning) {
+export function guitarVoicing(chord, tuning, maxFret=acousticFretCount) {
   if(chord.rest||chord.unsupported)return null;
   // B, D-sharp, and F-sharp can be strummed together on standard treble strings.
-  if(chord.id===bMajorId&&tuning.slice(3).every(({midi},i)=>midi===strings[i+3].midi))return bMajorTriad;
-  if(tuning===strings&&standardShapes.has(chord.id))return standardShapes.get(chord.id);
-  const key=[chord.id,tuning.map(string=>string.midi).join()].join('/');
+  if(maxFret>=4&&chord.id===bMajorId&&tuning.slice(3).every(({midi},i)=>midi===strings[i+3].midi))return bMajorTriad;
+  const standard=standardShapes.get(chord.id);
+  if(tuning===strings&&standard?.frets.every(fret=>fret<=maxFret))return standard;
+  const key=[chord.id,tuning.map(string=>string.midi).join(),maxFret].join('/');
   if(cache.has(key))return cache.get(key);
-  const voicing=findShape(chord,tuning);
+  const voicing=findShape(chord,tuning,maxFret);
   cache.set(key,voicing);
   return voicing;
 }
 
-function findShape(chord,tuning) {
+function findShape(chord,tuning,maxFret) {
   const allowed=new Set([...chord.tones,chord.bass]);
   const required=chord.tones.filter(tone=>tone!==chord.optionalFifth||tone===chord.bass);
   const frets=[];
   const notes=[];
   let best=null,bestScore=Infinity;
   for(let start=1;start<=10;start++){
-    const options=tuning.map(({midi})=>[-1,...[0,start,start+1,start+2,start+3].filter(fret=>allowed.has(chroma(midi+fret)))]);
+    const options=tuning.map(({midi})=>[-1,...[0,start,start+1,start+2,start+3]
+      .filter(fret=>fret<=maxFret&&allowed.has(chroma(midi+fret)))]);
     search(0,0);
     function search(index,fingers){
       if(index===tuning.length){
@@ -71,12 +73,12 @@ function findShape(chord,tuning) {
   return best;
 }
 
-export function placeNote(note,tuning) {
-  if(tuning===strings)return note;
+export function placeNote(note,tuning,maxFret=15) {
+  if(tuning===strings&&note.fret<=maxFret)return note;
   const unchanged=note.midi-tuning[note.string].midi;
-  if(unchanged===note.fret)return note;
+  if(unchanged===note.fret&&unchanged<=maxFret)return note;
   const positions=tuning.map((string,index)=>({string:index,fret:note.midi-string.midi}))
-    .filter(position=>position.fret>=0&&position.fret<=15)
+    .filter(position=>position.fret>=0&&position.fret<=maxFret)
     .sort((a,b)=>a.fret-b.fret);
   const position=positions[0];
   if(!position)return null;

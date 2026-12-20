@@ -1,6 +1,6 @@
 # Practice Room
 
-Practice Room opens to the tuner and supports acoustic guitar, 4-string and 5-string bass, and keyboard. Microphone samples stay in the browser.
+Practice Room opens to the tuner and supports acoustic guitar, 4-string and 5-string bass, keyboard, and B♭ trumpet. Microphone samples stay in the browser.
 
 Give the microphone a moment to measure the room before playing. Practice Room filters rumble and hiss and uses that measurement to ignore steady background sound during pitch and chord checks.
 
@@ -10,7 +10,26 @@ Copy both folders in the ZIP into your repository root. Open `/instrument-practi
 
 On the guitar, open **Tuner** and choose Standard, Drop D, Double Drop D, Half Step Down, D Standard, Drop C, Open G, Open D, or DADGAD. Choose a string or use Auto. **Hear note** plays the selected string's target pitch. The selected tuning also changes the guitar fingerings and notes in practice.
 
-Choose **4-string bass** for a black-burst model inspired by the Peavey Millennium BXP in standard E1–A1–D2–G2 tuning. Choose **5-string bass** for an offset sunburst model inspired by the Fender Jazz Bass V with an additional low B0 string. In **Notes**, select a string to practice all its frets. Accidental notes show both their sharp and flat names. Use **Hear note** for a reference and **Check note** to verify a single pitch.
+Choose **4-string bass** for an amber-burst model inspired by the Peavey Millennium with a maple fretboard in standard E1–A1–D2–G2 tuning. Choose **5-string bass** for an offset sunburst model inspired by the Fender Jazz Bass V with an additional low B0 string. In **Notes**, select a string to practice all its frets. Accidental notes show both their sharp and flat names. Use **Hear note** for a reference and **Check note** to verify a single pitch.
+
+## Use a capo
+
+Select **Acoustic guitar** and set **Capo** to the fret where you placed it, from 1 through 12. The guitar view shows the capo and the numbered frets where you place your fingers. The tuner and reference notes use the pitches the guitar produces with the capo on. For tuning before fitting a capo, choose **No capo**.
+
+In **Chords**, a G shape at capo 2 sounds as A. In **Songs**, the chart stays in its written key and Practice Room selects the shape you need. For example, a chart chord of D at capo 2 shows a C shape. Guitar progress is tracked for the selected tuning and capo position.
+
+## Test a USB instrument cable
+
+1. Connect a ¼-inch USB audio cable or interface and set the instrument's volume up. Look for the USB device in your operating system's sound input settings. A guitar or bass cable such as the Rocksmith Real Tone Cable provides USB audio. See [Ubisoft's cable setup](https://www.ubisoft.com/en-gb/help/rocksmith-plus/gameplay/article/connecting-the-real-tone-cable-to-rocksmith/000103852).
+2. Pick the matching instrument and click **Start tuner**. Allow browser microphone access if prompted. In **Audio input**, choose the USB device by name, restart the tuner, and wait for the input to settle. If the device is already listed, you can select it before starting.
+3. Play the low E on guitar or four-string bass, or the low B on five-string bass. Check for **E2**, **E1**, or **B0** respectively. Switch to **Notes** to test pitch checking.
+4. Select **Monitor to speakers** while the USB device is listening, then raise **Monitor volume** to a comfortable level. The sound uses your system's current audio output. Use a direct instrument input to avoid microphone feedback. Wired speakers or headphones can help reduce latency.
+
+## Practice B♭ trumpet
+
+Select **B♭ trumpet** and open **Notes** to practice written C4, D4, E4, F4, and G4 with valve positions and a reference tone. In **Tuner**, choose a written note or use **Auto** to see the detected pitch. The tuner shows written and sounding concert pitch together. Written C4, for example, sounds as concert B♭3.
+
+In **Long tones**, choose a note and select **Start long tone**. Hold the pitch for three seconds. Practice Room reports your pitch range in cents and your average deviation from the target after trimming a few outlying readings. A break in the note resets the hold.
 
 ## Test the song flow
 
@@ -33,7 +52,7 @@ Keep `instrument-practice/` next to `practice-room-server/`. Open `practice-room
 dotnet run --project practice-room-server --launch-profile "Practice Room Test Catalog"
 ```
 
-Open [Songs in Practice Room](http://localhost:5081/#songs) and select **Open test catalog**. Try **First Light → Acoustic → Load chord chart** to practice four chords and follow the arrangement's repeats. **First Light → PDF chart** opens the paste form. **Load more songs** adds Sunday Rehearsal. This profile uses sample data on localhost and requires zero Planning Center credentials.
+Open [Practice Room](http://localhost:5081/), go to **Songs**, and select **Open test catalog**. After returning to the tuner, open **Songs** again. Try **First Light → Acoustic → Load chord chart** to practice four chords and follow the arrangement's repeats. **First Light → PDF chart** opens the paste form. **Load more songs** adds Sunday Rehearsal. This profile uses sample data on localhost and requires zero Planning Center credentials.
 
 ## Connect your Planning Center account
 
@@ -61,7 +80,7 @@ Open [Songs in Practice Room](http://localhost:5081/#songs) and select **Open te
    dotnet user-secrets set "PlanningCenter:ClientSecret" "your-client-secret" --project practice-room-server
    ```
 
-3. Run the **Practice Room** profile. In **Songs**, choose **Connect Planning Center** and sign in to Planning Center with an account that can view Services songs. Authorize Services access, choose a song and arrangement, and load its chord chart. For larger libraries, use **Load more songs** to extend the title filter.
+3. Run the **Practice Room** profile. In **Songs**, choose **Connect Planning Center** and sign in to Planning Center with an account that can view Services songs. Authorize Services access, then open **Songs** again from the tuner. Choose a song and arrangement and load its chord chart. For larger libraries, use **Load more songs** to extend the title filter.
 
    ```powershell
    dotnet run --project practice-room-server --launch-profile "Practice Room"

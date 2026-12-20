@@ -8,6 +8,8 @@ export const strings = [
 ];
 
 export const fingerNames = ['Open', 'Index', 'Middle', 'Ring', 'Pinky'];
+export const acousticFretCount=20;
+export const maxCapoFret=12;
 export const chords = [
   { label:'G', name:'G major', frets:[3,2,0,0,0,3], fingers:[2,1,0,0,0,3], keys:[55,59,62] },
   { label:'D', name:'D major', frets:[-1,-1,0,2,3,2], fingers:[0,0,0,1,3,2], keys:[50,54,57] },
@@ -31,6 +33,14 @@ export const pitchClass = midi => names[((midi%12)+12)%12];
 export const noteName = midi => pitchClass(midi)+(Math.floor(midi/12)-1);
 export const flatNoteName = midi => flatNames[((midi%12)+12)%12]+(Math.floor(midi/12)-1);
 export const isAccidental = midi => pitchClass(midi).includes('♯');
+
+export function withCapo(tuning, fret) {
+  if(!fret)return tuning;
+  return tuning.map(string=>{
+    const midi=string.midi+fret;
+    return {...string,midi,target:noteName(midi)};
+  });
+}
 
 function bassPractice(pitches, frets, name) {
   const strings=pitches.map((midi,index)=>({label:(index===0?'Low ':'')+pitchClass(midi),short:pitchClass(midi),midi}));
