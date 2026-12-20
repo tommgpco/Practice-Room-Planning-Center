@@ -5,7 +5,8 @@ import { PitchInput,hearNotes,quietInput } from './audio.js?v=4';
 import { createGuitarView } from './guitar.js?v=5';
 import { parseChord,readChart } from './charts.js';
 import { guitarVoicing,keyboardVoicing,placeNote } from './voicing.js?v=5';
-import { setUpSongPicker } from './song-picker.js';
+import { setUpSongPicker } from './song-picker.js?v=2';
+import { trackPractice } from './practice-activity.js';
 
 const get=id=>document.getElementById(id);
 const state={
@@ -43,6 +44,16 @@ const progressKey=(index=state.index[state.mode])=>[practiceInstrument(),state.m
   isSong()?state.song?.serial+'-'+state.song?.pass:'',index].join(':');
 const tuning=()=>tunerChoices()[state.index.tuner];
 const midiReady=()=>[...(midiAccess?.inputs.values()??[])].some(input=>input.state==='connected');
+const activity=trackPractice(()=>({feature:state.mode,instrument:state.instrument,
+  tuning:state.instrument==='guitar'?state.preset.id:null}),get('practice-admin'));
+
+function progressLabel(value,maxLength) {
+  return typeof value==='string'?value.replace(/[\u0000-\u001f\u007f-\u009f]/g,' ').trim().slice(0,maxLength)||null:null;
+}
+
+function songProgress(){
+  return {song:progressLabel(state.song?.title,160),arrangement:progressLabel(state.song?.arrangement,160)};
+}
 
 function currentItem(){
   if(isSong()){
@@ -162,6 +173,7 @@ function nextStep() {
   if(!list.length)return;
   if(state.index[state.mode]===list.length-1){
     if(playingSong()){
+      activity.record('song-finished',songProgress());
       reviewSong();
       say('You reached the end of the arrangement.','correct');
       return;
@@ -173,6 +185,7 @@ function nextStep() {
 
 function setMode(mode) {
   if(state.mode===mode)return;
+  activity.flush();
   state.mode=mode;
   resetPractice();
   if(mode==='tuner')updateTuner(null);
@@ -193,6 +206,7 @@ function selectSong(source){
 
 function playSong(){
   if(!songIsReady())return;
+  activity.record('song-started',songProgress());
   state.song.playing=true;
   state.song.pass++;
   state.index.songs=0;
@@ -211,6 +225,7 @@ function reviewSong(){
 function changeTuning(){
   const preset=tunings.find(item=>item.id===get('tuning-preset').value);
   if(!preset||preset===state.preset)return;
+  activity.flush();
   state.preset=preset;
   state.index.tuner=0;
   try {localStorage.setItem('practice-room-tuning',preset.id);} catch {}
@@ -409,7 +424,13 @@ function askForNote(prefix=''){
 function finishPractice(text){
   if(!expectedPitches().length)return;
   stopCheck();
-  state.completed.add(progressKey());
+  const key=progressKey();
+  if(!state.completed.has(key)){
+    const item=currentItem();
+    const target=progressLabel(isChord()?item.label:noteName(item.midi),60);
+    activity.record(isChord()?'chord-verified':'note-verified',{target,...(isSong()?songProgress():{})});
+  }
+  state.completed.add(key);
   if(isSong()&&!playingSong()){
     const instrument=practiceInstrument();
     if(!state.song.checks.has(instrument))state.song.checks.set(instrument,new Set());
@@ -461,6 +482,7 @@ function onStrum(matches,level){
     return;
   }
   if(!matches||level<input.minimumLevel){stableFrames=0;return;}
+  activity.touch();
   if(++stableFrames<3)return;
 
   const result=currentItem().label+' matched.';
@@ -487,6 +509,7 @@ function chordComplete(chord,index){
 
 function onPitch(hz,level) {
   if(performance.now()<previewUntil)return;
+  if(hz&&(state.checking==='notes'||state.mode==='tuner'))activity.touch();
   if(state.mode==='tuner'){
     updateTuner(hz,level);
     return;
@@ -670,6 +693,7 @@ function readMidi(event) {
   else if(kind===0x90)heldMidi.add(midi);
   else return;
   if(state.instrument!=='piano')return;
+  if(!releasing)activity.touch();
   if(isChord()&&(!releasing||!state.completed.has(progressKey())))checkHeldChord();
   else if(state.mode==='notes'&&!releasing)markKeyboard(midi);
   else syncKeys();
@@ -711,6 +735,7 @@ for(const button of document.querySelectorAll('[data-instrument]')){
   button.addEventListener('click',()=>{
     const instrument=button.dataset.instrument;
     if(instrument===state.instrument)return;
+    activity.flush();
     state.instrument=instrument;
     if(state.mode==='tuner'&&instrument==='piano')state.mode='chords';
     resetPractice();
@@ -723,7 +748,7 @@ const presetSelect=get('tuning-preset');
 presetSelect.replaceChildren(...tunings.map(item=>new Option(item.label,item.id)));
 presetSelect.value=state.preset.id;
 presetSelect.addEventListener('change',changeTuning);
-const songPicker=setUpSongPicker(selectSong);
+const songPicker=setUpSongPicker(selectSong,activity.disconnect);
 get('start-song').addEventListener('click',playSong);
 get('song-review').addEventListener('click',reviewSong);
 get('action').addEventListener('click',startAction);

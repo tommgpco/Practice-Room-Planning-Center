@@ -399,3 +399,19 @@ FodyWeavers.xsd
 
 # JetBrains Rider
 *.sln.iml
+
+# Practice Room server settings and private data
+.env
+.env.*
+secrets.json
+/practice-room-server/appsettings*.json
+!/practice-room-server/appsettings.Production.example.json
+App_Data/
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.StaticFiles;
@@ -31,7 +32,12 @@ HttpMessageHandler CreatePlanningCenterHandler() => testCatalog
     : new HttpClientHandler { AllowAutoRedirect = false };
 
 builder.Services.AddSingleton(settings);
+builder.Services.AddSingleton(new PracticeStore(PracticeActivity.DatabasePath(builder, testCatalog)));
+builder.Services.AddHostedService(services => new PracticeEmailJobs(services.GetRequiredService<PracticeStore>(),
+    testCatalog ? null : PracticeMailSettings.Read(builder.Configuration), services.GetRequiredService<ILogger<PracticeEmailJobs>>()));
 builder.Services.AddMemoryCache();
+builder.Services.AddAuthorization(PracticeActivity.ConfigureAuthorization);
+builder.Services.AddRateLimiter(options => PracticeFeedback.ConfigureRateLimit(options, origin));
 builder.Services.AddHttpClient<PlanningCenterClient>(client =>
 {
     client.BaseAddress = new Uri("https://api.planningcenteronline.com/");
@@ -51,6 +57,16 @@ var auth = builder.Services.AddAuthentication(cookieScheme).AddCookie(options =>
     options.Cookie.SecurePolicy = origin.Scheme == "https" ? CookieSecurePolicy.Always : CookieSecurePolicy.SameAsRequest;
     options.ExpireTimeSpan = PlanningCenterSession.Duration;
     options.SlidingExpiration = false;
+    options.Events.OnRedirectToLogin = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return context.Response.WriteAsync("Connect Planning Center in Practice Room to continue.");
+    };
+    options.Events.OnRedirectToAccessDenied = context =>
+    {
+        context.Response.StatusCode = StatusCodes.Status403Forbidden;
+        return context.Response.WriteAsync("This Planning Center account does not have access to the admin page.");
+    };
 });
 
 if (settings.Enabled)
@@ -73,20 +89,31 @@ if (settings.Enabled)
             Timeout = TimeSpan.FromSeconds(20)
         };
         options.Backchannel.DefaultRequestHeaders.UserAgent.ParseAdd(settings.UserAgent);
-        options.Events.OnCreatingTicket = context =>
+        options.Events.OnCreatingTicket = async context =>
         {
             var value = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-            var cache = context.HttpContext.RequestServices.GetRequiredService<IMemoryCache>();
-            cache.Set(value, new PlanningCenterSession(
+            var http = context.HttpContext;
+            var session = new PlanningCenterSession(
                 context.AccessToken!,
                 context.RefreshToken,
-                DateTimeOffset.UtcNow.AddSeconds(TokenLifetime(context.TokenResponse.ExpiresIn))),
-                PlanningCenterSession.Duration);
+                DateTimeOffset.UtcNow.AddSeconds(TokenLifetime(context.TokenResponse.ExpiresIn)));
+            var client = http.RequestServices.GetRequiredService<PlanningCenterClient>();
+            try
+            {
+                session.Identity = await client.ReadIdentity(session, http.RequestAborted);
+            }
+            catch (Exception error) when (error is PlanningCenterException or HttpRequestException or JsonException ||
+                error is OperationCanceledException && !http.RequestAborted.IsCancellationRequested)
+            {
+                PracticeErrorLogging.Record(http, error is PlanningCenterException provider ? provider.Status : 502,
+                    "Planning Center account lookup", error);
+            }
+            http.RequestServices.GetRequiredService<IMemoryCache>().Set(value, session, PlanningCenterSession.Duration);
             context.Identity!.AddClaim(new Claim(PlanningCenterSession.ClaimName, value));
-            return Task.CompletedTask;
         };
         options.Events.OnRemoteFailure = context =>
         {
+            PracticeErrorLogging.Record(context.HttpContext, 400, "Planning Center sign-in", context.Failure);
             context.HandleResponse();
             context.Response.Redirect("/?planning-center=connection-error#songs");
             return Task.CompletedTask;
@@ -95,6 +122,8 @@ if (settings.Enabled)
 }
 
 var app = builder.Build();
+app.Services.GetRequiredService<PracticeStore>().Initialize();
+app.UseMiddleware<PracticeErrorLogging>();
 app.Use(async (context, next) =>
 {
     if (context.Request.Path.StartsWithSegments("/auth/planning-center"))
@@ -111,8 +140,11 @@ app.Use(async (context, next) =>
         if (settings.Enabled)
             context.Request.Scheme = origin.Scheme;
     }
-    if (context.Request.Path.StartsWithSegments("/api/planning-center"))
+    if (context.Request.Path.StartsWithSegments("/api/planning-center") || context.Request.Path.StartsWithSegments("/api/practice") ||
+        context.Request.Path.StartsWithSegments("/api/feedback") || context.Request.Path.StartsWithSegments("/admin"))
         context.Response.Headers.CacheControl = "no-store";
+    if (context.Request.Path.StartsWithSegments("/admin"))
+        context.Response.Headers.ContentSecurityPolicy = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'";
     await next();
 });
 app.UseDefaultFiles();
@@ -120,6 +152,8 @@ var staticTypes = new FileExtensionContentTypeProvider();
 staticTypes.Mappings[".glb"] = "model/gltf-binary";
 app.UseStaticFiles(new StaticFileOptions { ContentTypeProvider = staticTypes });
 app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 
 if (testCatalog)
     app.MapGet(testAuthorizationPath, (HttpRequest request) => PlanningCenterTestCatalog.Authorize(request, callbackPath));
@@ -133,7 +167,7 @@ app.MapPost("/auth/planning-center/disconnect", async (HttpContext context, IMem
     var expectedOrigin = origin.GetLeftPart(UriPartial.Authority);
     if (context.Request.Headers.TryGetValue("Origin", out var value) && value != expectedOrigin)
         return Results.StatusCode(403);
-    if (SessionId(context) is { } id)
+    if (PlanningCenterSession.Id(context) is { } id)
         cache.Remove(id);
     await context.SignOutAsync(cookieScheme);
     return Results.NoContent();
@@ -141,7 +175,7 @@ app.MapPost("/auth/planning-center/disconnect", async (HttpContext context, IMem
 
 var api = app.MapGroup("/api/planning-center");
 api.MapGet("/status", (HttpContext context, IMemoryCache cache) =>
-    Results.Ok(new { enabled = settings.Enabled, connected = FindSession(context, cache) is not null, testCatalog }));
+    Results.Ok(new { enabled = settings.Enabled, connected = PlanningCenterSession.Find(context, cache) is not null, testCatalog }));
 
 api.MapGet("/songs", (int? offset, HttpContext context, IMemoryCache cache, PlanningCenterClient client) =>
     ReadPlanningCenter(context, cache, session => client.ListSongs(session, Math.Max(0, offset ?? 0), context.RequestAborted)));
@@ -153,13 +187,15 @@ api.MapGet("/songs/{songId:long:min(1)}/arrangements/{arrangementId:long:min(1)}
     (long songId, long arrangementId, HttpContext context, IMemoryCache cache, PlanningCenterClient client) =>
         ReadPlanningCenter(context, cache, session => client.ReadArrangement(session, songId, arrangementId, context.RequestAborted)));
 
+PracticeActivity.MapEndpoints(app, origin);
+PracticeFeedback.MapEndpoints(app, origin);
 app.Run();
 
 async Task<IResult> ReadPlanningCenter<T>(HttpContext context, IMemoryCache cache, Func<PlanningCenterSession, Task<T>> query)
 {
     if (!settings.Enabled)
         return Results.Json(new { error = "Configure the Planning Center connection on the server." }, statusCode: 503);
-    if (FindSession(context, cache) is not { } session)
+    if (PlanningCenterSession.Find(context, cache) is not { } session)
         return Results.Json(new { error = "Connect your Planning Center account to continue." }, statusCode: 401);
     try
     {
@@ -167,28 +203,28 @@ async Task<IResult> ReadPlanningCenter<T>(HttpContext context, IMemoryCache cach
     }
     catch (PlanningCenterException error)
     {
-        if (error.Status == 401 && SessionId(context) is { } id)
+        if (error.Status == 401 && PlanningCenterSession.Id(context) is { } id)
             cache.Remove(id);
+        if (error.Status is 403 or 429 || error.Status >= 500)
+            PracticeErrorLogging.Record(context, error.Status, "Planning Center request", error);
         return Results.Json(new { error = error.Message }, statusCode: error.Status);
     }
-    catch (OperationCanceledException) when (!context.RequestAborted.IsCancellationRequested)
+    catch (OperationCanceledException error) when (!context.RequestAborted.IsCancellationRequested)
     {
+        PracticeErrorLogging.Record(context, 504, "Planning Center timeout", error);
         return Results.Json(new { error = "Planning Center took too long to respond. Try again." }, statusCode: 504);
     }
-    catch (HttpRequestException)
+    catch (HttpRequestException error)
     {
+        PracticeErrorLogging.Record(context, 502, "Planning Center unreachable", error);
         return Results.Json(new { error = "Planning Center is unreachable. Try again." }, statusCode: 502);
     }
-    catch (System.Text.Json.JsonException)
+    catch (JsonException error)
     {
+        PracticeErrorLogging.Record(context, 502, "Planning Center response", error);
         return Results.Json(new { error = "Planning Center returned an unreadable response. Try again." }, statusCode: 502);
     }
 }
-
-static string? SessionId(HttpContext context) => context.User.FindFirstValue(PlanningCenterSession.ClaimName);
-
-static PlanningCenterSession? FindSession(HttpContext context, IMemoryCache cache) =>
-    SessionId(context) is { } id ? cache.Get<PlanningCenterSession>(id) : null;
 
 static int TokenLifetime(string? value) =>
     int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) && seconds > 0 ? seconds : 7200;

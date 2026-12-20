@@ -6,6 +6,11 @@
     <UserSecretsId>PracticeRoom-PlanningCenter</UserSecretsId>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="MailKit" Version="5.1.1" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Update="appsettings*.json;secrets*.json" CopyToPublishDirectory="Never" />
     <!-- Serve the frontend from the web root in the build and publish output. -->
     <None Include="../instrument-practice/**/*" Link="wwwroot/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>

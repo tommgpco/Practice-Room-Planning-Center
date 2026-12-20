@@ -66,7 +66,7 @@ The connection uses OAuth with PKCE. Access and refresh tokens live in the serve
 
 Practice Room reads the arrangement's editable **Lyrics & Chords** text. It understands bracketed ChordPro and ordinary chord lines. When the arrangement's section names match the chart, its saved order and repeats drive the full-song exercise. For an arrangement stored as a PDF, paste the chord text into **Paste a chord chart**. The walkthrough is self-paced.
 
-For an HTTPS deployment of the companion server, set `PracticeRoom__Origin` to the site's exact origin and update the OAuth redirect URI to match. Set `PlanningCenter__ClientId` and `PlanningCenter__ClientSecret` through the host's secret settings. Serve the app and OAuth endpoints from that same origin.
+See [Production settings](../README.md#production-settings) for the server JSON file, the HTTPS OAuth callback, the SQLite path, and the admin allowlist.
 
 The 3D view uses [Three.js](https://github.com/mrdoob/three.js/tree/r160) under the included MIT license.
 

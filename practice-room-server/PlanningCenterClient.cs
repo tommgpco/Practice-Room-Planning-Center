@@ -2,8 +2,10 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.Caching.Memory;
 
 internal sealed record PlanningCenterOptions(string ClientId, string ClientSecret, string UserAgent)
 {
@@ -18,6 +20,17 @@ internal sealed class PlanningCenterSession(string accessToken, string? refreshT
     public string AccessToken { get; set; } = accessToken;
     public string? RefreshToken { get; set; } = refreshToken;
     public DateTimeOffset ExpiresAt { get; set; } = expiresAt;
+    public PracticeIdentity? Identity { get; set; }
+
+    public static string? Id(HttpContext context) => context.User.FindFirstValue(ClaimName);
+
+    public static PlanningCenterSession? Find(HttpContext context, IMemoryCache cache) =>
+        Id(context) is { } id ? cache.Get<PlanningCenterSession>(id) : null;
+}
+
+internal sealed record PracticeIdentity(string OrganizationId, string PersonId, string Name)
+{
+    public string Key => $"{OrganizationId}:{PersonId}";
 }
 
 internal sealed class PlanningCenterException(int status, string message) : Exception(message)
@@ -33,6 +46,37 @@ internal sealed record SongArrangement(string Title, string Arrangement, string?
 internal sealed class PlanningCenterClient(HttpClient client, PlanningCenterOptions options)
 {
     private const int PageSize = 100;
+
+    public async Task<PracticeIdentity> ReadIdentity(PlanningCenterSession session, CancellationToken cancellation)
+    {
+        using var document = await Get(session, "current/v2/me?include=organization", cancellation);
+        var root = document.RootElement;
+        var person = RequireProperty(root, "data", JsonValueKind.Object);
+        var personId = ResourceId(person, "Person") ?? throw new JsonException("Planning Center did not identify the person.");
+        var attributes = Attributes(person);
+        var name = string.Join(' ', new[] { Text(attributes, "first_name"), Text(attributes, "last_name") }
+            .Where(part => !string.IsNullOrWhiteSpace(part))).Trim();
+
+        string? organizationId = null;
+        if (root.TryGetProperty("included", out var included) && included.ValueKind == JsonValueKind.Array)
+        {
+            var organizations = included.EnumerateArray().Select(item => ResourceId(item, "Organization"))
+                .OfType<string>().Distinct().ToArray();
+            if (organizations.Length == 1)
+                organizationId = organizations[0];
+        }
+        if (organizationId is null)
+        {
+            using var organization = await Get(session, "current/v2", cancellation);
+            organizationId = ResourceId(RequireProperty(organization.RootElement, "data", JsonValueKind.Object), "Organization")
+                ?? throw new JsonException("Planning Center did not identify the person's organization.");
+        }
+        return new PracticeIdentity(organizationId, personId, name.Length > 160 ? name[..160] : name);
+    }
+
+    private static string? ResourceId(JsonElement resource, string type) =>
+        Text(resource, "type") == type && long.TryParse(Text(resource, "id"), NumberStyles.None, CultureInfo.InvariantCulture, out var id) && id > 0
+            ? id.ToString(CultureInfo.InvariantCulture) : null;
 
     public async Task<SongPage> ListSongs(PlanningCenterSession session, int offset, CancellationToken cancellation)
     {
@@ -102,7 +146,7 @@ internal sealed class PlanningCenterClient(HttpClient client, PlanningCenterOpti
         using var request = new HttpRequestMessage(HttpMethod.Get, path);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.Accept.ParseAdd("application/json");
-        request.Headers.Add("X-PCO-API-Version", "2018-11-01");
+        request.Headers.Add("X-PCO-API-Version", path.StartsWith("current/", StringComparison.Ordinal) ? "2018-08-01" : "2018-11-01");
         return await client.SendAsync(request, cancellation);
     }
 

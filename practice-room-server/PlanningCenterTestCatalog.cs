@@ -39,6 +39,11 @@ internal sealed class PlanningCenterTestCatalog : HttpMessageHandler
 
         return uri.AbsolutePath switch
         {
+            "/current/v2/me" => Ok(new
+            {
+                data = new { type = "Person", id = "401", attributes = new { first_name = "Test", last_name = "Musician" } },
+                included = new[] { new { type = "Organization", id = "4001" } }
+            }),
             "/services/v2/songs" => ListSongs(uri),
             "/services/v2/songs/101" => Ok(new { data = Song(101, "First Light") }),
             "/services/v2/songs/102" => Ok(new { data = Song(102, "Evening Practice") }),
