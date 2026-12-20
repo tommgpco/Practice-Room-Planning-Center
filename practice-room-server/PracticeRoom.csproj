@@ -8,6 +8,7 @@
   <ItemGroup>
     <PackageReference Include="MailKit" Version="5.1.1" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+    <InternalsVisibleTo Include="PracticeRoom.Tests" />
   </ItemGroup>
   <ItemGroup>
     <Content Update="appsettings*.json;secrets*.json" CopyToPublishDirectory="Never" />

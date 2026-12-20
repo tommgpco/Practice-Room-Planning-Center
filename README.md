@@ -2,6 +2,19 @@
 
 Practice Room is a guitar, bass, keyboard, and trumpet practice app with Planning Center song charts. See the [Practice Room guide](instrument-practice/README.md) for local testing, OAuth registration, and the built-in test catalog.
 
+## Automated tests
+
+Run these commands from the repository root with Node.js 24 and the .NET 9 SDK. A newer .NET SDK also works with the .NET 9 ASP.NET Core runtime installed. In Visual Studio, open the Practice Room solution and run the .NET suite from Test Explorer.
+
+```powershell
+node --test "tests/js/*.test.mjs"
+dotnet test practice-room-server/PracticeRoom.sln --configuration Release
+```
+
+The JavaScript suite uses Node's built-in test runner and synthetic audio. The .NET suite uses the local Planning Center catalog and temporary SQLite databases. Both run without Planning Center credentials or SMTP settings.
+
+The **Practice Room tests** workflow runs on branch pushes and pull requests targeting `main`. Merging a pull request runs both jobs again against the resulting `main` commit. The check names are **JavaScript unit tests** and **.NET tests**.
+
 ## OAuth credentials in development
 
 Open `practice-room-server/PracticeRoom.csproj` in Visual Studio. Right-click the project and select **Manage User Secrets**. Use [secrets.example.json](practice-room-server/secrets.example.json) as the structure, then fill in `PlanningCenter.ClientId` and `PlanningCenter.ClientSecret` in the file Visual Studio opens. The local OAuth callback is `http://localhost:5081/auth/planning-center/callback`.
