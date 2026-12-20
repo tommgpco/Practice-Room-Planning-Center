@@ -1,6 +1,6 @@
 # Practice Room
 
-Practice Room is a guitar and keyboard practice app with Planning Center song charts. See the [Practice Room guide](instrument-practice/README.md) for local testing, OAuth registration, and the built-in test catalog.
+Practice Room is a guitar, bass, and keyboard practice app with Planning Center song charts. See the [Practice Room guide](instrument-practice/README.md) for local testing, OAuth registration, and the built-in test catalog.
 
 ## OAuth credentials in development
 

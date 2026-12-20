@@ -30,6 +30,18 @@ export const pitchClass = midi => names[((midi%12)+12)%12];
 export const noteName = midi => pitchClass(midi)+(Math.floor(midi/12)-1);
 export const isAccidental = midi => pitchClass(midi).includes('♯');
 
+function bassPractice(pitches, positions, name) {
+  const strings=pitches.map((midi,index)=>({label:(index===0?'Low ':'')+pitchClass(midi),short:pitchClass(midi),midi}));
+  const notes=positions.map(([string,fret])=>({string,fret,midi:pitches[string]+fret}));
+  return {name,strings,notes};
+}
+
+const bassPositions=[[0,0],[0,3],[1,0],[1,2],[2,0],[2,2],[3,0],[3,2]];
+export const basses={
+  bass4:bassPractice([28,33,38,43],bassPositions,'Millennium-style bass'),
+  bass5:bassPractice([23,28,33,38,43],[[0,0],[0,1],...bassPositions.map(([string,fret])=>[string+1,fret])],'Jazz-style bass')
+};
+
 const tuningPresets = [
   ['standard','Standard',[40,45,50,55,59,64]],
   ['drop-d','Drop D',[38,45,50,55,59,64]],

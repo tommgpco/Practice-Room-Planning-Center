@@ -139,7 +139,7 @@ internal static class PracticeAdminPage
     private static string Label(string value) => value switch
     {
         "chords" => "Chords", "notes" => "Notes", "tuner" => "Tuner", "songs" => "Songs",
-        "guitar" => "Guitar", "piano" => "Keyboard",
+        "guitar" or "piano" or "bass4" or "bass5" => PracticeActivity.InstrumentName(value),
         "chord-verified" => "Chord verified", "note-verified" => "Note verified",
         "song-started" => "Song started", "song-finished" => "Walkthrough finished",
         _ => Encode(value)

@@ -70,8 +70,10 @@ internal static class PracticeActivity
     private static bool ValidEvent(PracticeEvent entry)
     {
         if (entry.EventId == Guid.Empty || entry.Feature is not ("chords" or "notes" or "tuner" or "songs") ||
-            entry.Instrument is not ("guitar" or "piano") || !ValidLabel(entry.Tuning, 40) ||
+            entry.Instrument is not ("guitar" or "piano" or "bass4" or "bass5") || !ValidLabel(entry.Tuning, 40) ||
             !ValidLabel(entry.Target, 60) || !ValidLabel(entry.Song, 160) || !ValidLabel(entry.Arrangement, 160))
+            return false;
+        if ((entry.Instrument is "bass4" or "bass5") && entry.Feature is not ("notes" or "tuner"))
             return false;
 
         if (entry.Kind == "activity")
@@ -90,6 +92,12 @@ internal static class PracticeActivity
 
     private static bool ValidLabel(string? value, int maximum) => value is null ||
         (value.Length <= maximum && !value.Any(char.IsControl));
+
+    public static string InstrumentName(string instrument) => instrument switch
+    {
+        "guitar" => "Guitar", "piano" => "Keyboard", "bass4" => "4-string bass", "bass5" => "5-string bass",
+        _ => instrument
+    };
 }
 
 internal sealed class PracticeErrorLogging(RequestDelegate next)

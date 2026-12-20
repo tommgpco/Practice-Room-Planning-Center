@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Practice guitar and keyboard chord shapes, play along, and tune your acoustic guitar.">
+  <meta name="description" content="Practice guitar and keyboard chord shapes, learn bass notes, and tune your guitar or bass.">
   <title>Practice Room</title>
-  <link rel="stylesheet" href="./style.css?v=7">
+  <link rel="stylesheet" href="./style.css?v=8">
 </head>
 <body>
   <main class="room">
@@ -17,6 +17,8 @@
       </div>
       <div class="segmented instruments" aria-label="Instrument">
         <button type="button" data-instrument="guitar" aria-pressed="true">Acoustic guitar</button>
+        <button type="button" data-instrument="bass4" aria-pressed="false">4-string bass</button>
+        <button type="button" data-instrument="bass5" aria-pressed="false">5-string bass</button>
         <button type="button" data-instrument="piano" aria-pressed="false">Keyboard</button>
       </div>
     </header>
@@ -78,7 +80,7 @@
             </div>
           </div>
           <div id="guitar" class="guitar-view">
-            <p id="scene-status" class="scene-status">Loading the guitar…</p>
+            <p id="scene-status" class="scene-status">Loading the instrument…</p>
             <div id="finger-markers" aria-hidden="true"></div>
           </div>
           <div id="keyboard" class="keyboard-view" hidden>
@@ -101,10 +103,10 @@
           <p id="target-name">G major</p>
         </div>
         <p class="guidance" id="guidance">Use the numbered fingers and let the open strings ring.</p>
-        <div id="fingering" class="fingering" aria-label="Guitar strings and frets"></div>
+        <div id="fingering" class="fingering" aria-label="Strings and frets"></div>
         <div id="piano-notes" class="piano-notes" aria-label="Target piano notes" hidden></div>
         <div id="tuner" class="tuner" hidden>
-          <div class="tuning-setting">
+          <div class="tuning-setting" id="tuning-setting">
             <label for="tuning-preset">Tuning</label>
             <select id="tuning-preset"></select>
           </div>
@@ -149,7 +151,7 @@
         'Open this page through GitHub Pages or a local web server. Setup steps are in the README.';
     }
   </script>
-  <script type="module" src="./main.js?v=6"></script>
+  <script type="module" src="./main.js?v=7"></script>
   <script type="module" src="./site-feedback.js"></script>
 </body>
 </html>
