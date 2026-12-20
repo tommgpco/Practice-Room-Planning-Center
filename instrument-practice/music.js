@@ -23,23 +23,24 @@ export const notes = [
 ].map(note => ({ ...note, midi:strings[note.string].midi+note.fret }));
 
 const names=['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+const flatNames=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 export const frequency = midi => 440*2**((midi-69)/12);
 export const centsFrom = (hz,midi) => 1200*Math.log2(hz/frequency(midi));
 export const nearestNote = hz => Math.round(69+12*Math.log2(hz/440));
 export const pitchClass = midi => names[((midi%12)+12)%12];
 export const noteName = midi => pitchClass(midi)+(Math.floor(midi/12)-1);
+export const flatNoteName = midi => flatNames[((midi%12)+12)%12]+(Math.floor(midi/12)-1);
 export const isAccidental = midi => pitchClass(midi).includes('♯');
 
-function bassPractice(pitches, positions, name) {
+function bassPractice(pitches, frets, name) {
   const strings=pitches.map((midi,index)=>({label:(index===0?'Low ':'')+pitchClass(midi),short:pitchClass(midi),midi}));
-  const notes=positions.map(([string,fret])=>({string,fret,midi:pitches[string]+fret}));
-  return {name,strings,notes};
+  const notesByString=pitches.map((midi,string)=>Array.from({length:frets+1},(_,fret)=>({string,fret,midi:midi+fret})));
+  return {name,strings,frets,notesByString};
 }
 
-const bassPositions=[[0,0],[0,3],[1,0],[1,2],[2,0],[2,2],[3,0],[3,2]];
 export const basses={
-  bass4:bassPractice([28,33,38,43],bassPositions,'Millennium-style bass'),
-  bass5:bassPractice([23,28,33,38,43],[[0,0],[0,1],...bassPositions.map(([string,fret])=>[string+1,fret])],'Jazz-style bass')
+  bass4:bassPractice([28,33,38,43],21,'Millennium-style bass'),
+  bass5:bassPractice([23,28,33,38,43],20,'Jazz-style bass')
 };
 
 const tuningPresets = [

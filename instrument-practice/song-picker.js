@@ -1,4 +1,5 @@
-import { sampleSong } from './charts.js';
+import { sampleSong } from './charts.js?v=2';
+import { setUpChordBuilder } from './chord-builder.js';
 
 export function setUpSongPicker(selectSong,onDisconnect) {
   const get=id=>document.getElementById(id);
@@ -8,6 +9,7 @@ export function setUpSongPicker(selectSong,onDisconnect) {
   const more=get('song-more'),load=get('load-arrangement'),filter=get('song-filter');
   const connect=get('planning-connect'),disconnect=get('planning-disconnect');
   const pasteTitle=get('paste-title'),pasteChart=get('paste-chart'),pasteDetails=get('chart-paste');
+  setUpChordBuilder(pasteChart);
   const songs=new Map();
   let nextOffset=0,loadingSongs=false,initialized=false;
   let selectionVersion=0,loadVersion=0,connectionVersion=0;

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Practice guitar and keyboard chord shapes, learn bass notes, and tune your guitar or bass.">
   <title>Practice Room</title>
-  <link rel="stylesheet" href="./style.css?v=8">
+  <link rel="stylesheet" href="./style.css?v=9">
 </head>
 <body>
   <main class="room">
@@ -25,13 +25,13 @@
 
     <header class="lessonbar">
       <div>
-        <h2 id="lesson-title">Four-chord practice</h2>
-        <p id="lesson-subtitle">Check the strings, then strum the full chord.</p>
+        <h2 id="lesson-title">Guitar tuner</h2>
+        <p id="lesson-subtitle">E2 · A2 · D3 · G3 · B3 · E4</p>
       </div>
       <div class="segmented modes" aria-label="Practice mode">
-        <button type="button" data-mode="chords" aria-pressed="true">Chords</button>
+        <button type="button" data-mode="chords" aria-pressed="false">Chords</button>
         <button type="button" data-mode="notes" aria-pressed="false">Notes</button>
-        <button type="button" data-mode="tuner" aria-pressed="false">Tuner</button>
+        <button type="button" data-mode="tuner" aria-pressed="true">Tuner</button>
         <button type="button" data-mode="songs" aria-pressed="false">Songs</button>
       </div>
     </header>
@@ -51,9 +51,16 @@
         <button class="control primary" id="load-arrangement" type="button" disabled>Load chord chart</button>
       </div>
       <details class="chart-paste" id="chart-paste">
-        <summary>Paste a chord chart</summary>
+        <summary>Build or paste a chord chart</summary>
         <label>Song title<input id="paste-title" maxlength="150" placeholder="My practice song"></label>
+        <div class="chord-builder">
+          <label>Chord root<select id="builder-root"></select></label>
+          <label>Chord type<select id="builder-quality"></select></label>
+          <button class="control secondary" id="builder-chord" type="button" draggable="true" aria-describedby="builder-hint">Add C</button>
+        </div>
+        <p class="builder-hint" id="builder-hint">Drag the chord into the chart or tap Add to append it.</p>
         <label>Chart<textarea id="paste-chart" rows="5" maxlength="60000" placeholder="Verse 1&#10;G   D   Em   C"></textarea></label>
+        <p class="builder-status" id="builder-status" role="status"></p>
         <button class="control secondary" id="load-paste" type="button">Use this chart</button>
       </details>
       <div class="song-summary" id="song-summary" hidden>
@@ -75,7 +82,7 @@
           <div class="studio-top">
             <div class="studio-label"><span class="instrument-dot" aria-hidden="true"></span><span id="studio-title">Right-handed acoustic</span></div>
             <div class="view-controls" id="view-controls">
-              <button type="button" id="hand" aria-pressed="true">Hand</button>
+              <button type="button" id="hand" aria-pressed="true" hidden>Hand</button>
               <button type="button" id="zoom" aria-pressed="false">Close-up</button>
             </div>
           </div>
@@ -91,21 +98,25 @@
               <div id="keys" class="keys" aria-label="Playable piano keys"></div>
             </div>
           </div>
-          <p id="stage-hint" class="stage-hint">Numbered dots show which fingers to use.</p>
+          <p id="stage-hint" class="stage-hint">Choose an open string, or use Auto.</p>
         </section>
         <div id="steps" class="steps" aria-label="Lesson steps"></div>
       </div>
 
       <section class="lesson-card" aria-labelledby="target">
-        <div id="practice-meta" class="practice-meta">Chord 1 of 4</div>
+        <div id="practice-meta" class="practice-meta">Open strings</div>
         <div class="target-row">
-          <h3 id="target">G</h3>
-          <p id="target-name">G major</p>
+          <h3 id="target">Auto</h3>
+          <p id="target-name">Auto detect</p>
         </div>
-        <p class="guidance" id="guidance">Use the numbered fingers and let the open strings ring.</p>
-        <div id="fingering" class="fingering" aria-label="Strings and frets"></div>
+        <p class="guidance" id="guidance">Pluck a single open string and watch the meter.</p>
+        <div class="tuning-setting bass-string-setting" id="bass-string-setting" hidden>
+          <label for="bass-string">Bass string</label>
+          <select id="bass-string"></select>
+        </div>
+        <div id="fingering" class="fingering" aria-label="Strings and frets" hidden></div>
         <div id="piano-notes" class="piano-notes" aria-label="Target piano notes" hidden></div>
-        <div id="tuner" class="tuner" hidden>
+        <div id="tuner" class="tuner">
           <div class="tuning-setting" id="tuning-setting">
             <label for="tuning-preset">Tuning</label>
             <select id="tuning-preset"></select>
@@ -120,13 +131,13 @@
           </div>
         </div>
         <div class="play-actions">
-          <button class="control secondary" id="hear" type="button">Hear chord</button>
-          <button class="control primary" id="action" type="button">Check strings</button>
+          <button class="control secondary" id="hear" type="button" disabled>Hear note</button>
+          <button class="control primary" id="action" type="button">Start tuner</button>
           <button class="control secondary" id="midi" type="button" hidden>Connect MIDI</button>
         </div>
         <p id="feedback" class="feedback" data-state="idle" role="status">Microphone is off.</p>
         <button type="button" id="stop-mic" class="quiet" hidden>Turn microphone off</button>
-        <div class="lesson-nav" id="lesson-nav">
+        <div class="lesson-nav" id="lesson-nav" hidden>
           <button type="button" id="previous" class="quiet" disabled>Previous</button>
           <button type="button" id="next" class="quiet">Next chord</button>
         </div>
@@ -151,7 +162,7 @@
         'Open this page through GitHub Pages or a local web server. Setup steps are in the README.';
     }
   </script>
-  <script type="module" src="./main.js?v=7"></script>
+  <script type="module" src="./main.js?v=8"></script>
   <script type="module" src="./site-feedback.js"></script>
 </body>
 </html>

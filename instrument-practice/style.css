@@ -69,6 +69,8 @@ h1 { margin: 0; font: 500 clamp(2.1rem,4.6vw,3.55rem)/1.05 Georgia,serif; letter
 .steps button:hover { border-color: #739681; }
 .steps button[aria-current="step"] { background: var(--pine); border-color: var(--pine); color: white; }
 .steps button[data-complete="true"]::after { content: ' ✓'; }
+.steps.bass-steps { grid-template-columns:repeat(auto-fit,minmax(62px,1fr)); }
+.bass-steps small { display:block; font-size:.70rem; font-weight:550; }
 .lesson-card { padding: 20px; border: 1px solid #cdd9ce; border-radius: 15px; background: var(--panel); box-shadow: 0 9px 27px #263b2a0c; }
 .practice-meta { color: var(--muted); font-size: .82rem; font-weight: 720; }
 .target-row { display: flex; align-items: baseline; gap: 11px; margin-top: 5px; }
@@ -124,6 +126,13 @@ h1 { margin: 0; font: 500 clamp(2.1rem,4.6vw,3.55rem)/1.05 Georgia,serif; letter
 .chart-paste summary { cursor:pointer; color:var(--pine); font-weight:700; }
 .chart-paste label { margin:9px 0; }
 .chart-paste textarea { resize:vertical; line-height:1.45; }
+.chord-builder { display:grid; grid-template-columns:minmax(75px,110px) minmax(140px,210px) auto; align-items:end; justify-content:start; gap:8px; margin:8px 0 5px; }
+.chord-builder label { margin:0; }
+.chord-builder .control { min-height:40px; cursor:grab; white-space:nowrap; }
+.chord-builder .control:active { cursor:grabbing; }
+.builder-hint,.builder-status { margin:4px 0; font-size:.82rem; color:var(--muted); }
+.builder-status:empty { display:none; }
+.chart-paste textarea[data-chord-drop="true"] { outline:2px solid var(--pine); outline-offset:2px; background:var(--wash); }
 .song-summary { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:9px; border-top:1px solid var(--rule); padding-top:11px; }
 .song-summary h3 { margin:0 0 3px; }
 .song-summary p:empty { display:none; }
@@ -162,7 +171,9 @@ h1 { margin: 0; font: 500 clamp(2.1rem,4.6vw,3.55rem)/1.05 Georgia,serif; letter
   .keyboard-view { padding-left: 8px; padding-right: 8px; }
   .keyboard-instrument { padding: 0 6px 10px; }
   .steps button { min-height: 42px; font-size: .82rem; }
-  .bass-steps { grid-template-columns: repeat(var(--bass-columns),minmax(0,1fr)); }
+  .steps.bass-steps { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .chord-builder { grid-template-columns:minmax(66px,1fr) minmax(115px,1.6fr); justify-content:stretch; }
+  .chord-builder .control { grid-column:1 / -1; justify-self:start; }
   .finger-marker { height: 17px; min-width: 17px; font-size: .71rem; }
 }
 @media (prefers-reduced-motion: reduce) {
