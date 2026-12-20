@@ -2,6 +2,8 @@
 
 Practice Room is a guitar, bass, keyboard, and trumpet practice app with Planning Center song charts. See the [Practice Room guide](instrument-practice/README.md) for local testing, OAuth registration, and the built-in test catalog.
 
+For an Ubuntu Droplet behind Cloudflare, follow the [DigitalOcean deployment runbook](docs/deploy-digitalocean.md). It covers HTTPS, server configuration, and releases from GitHub Actions.
+
 ## Automated tests
 
 Run these commands from the repository root with Node.js 24 and the .NET 9 SDK. A newer .NET SDK also works with the .NET 9 ASP.NET Core runtime installed. In Visual Studio, open the Practice Room solution and run the .NET suite from Test Explorer.
