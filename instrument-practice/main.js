@@ -2,7 +2,7 @@ import {
   strings,chords,notes,tunings,basses,fingerNames,centsFrom,nearestNote,pitchClass,noteName,flatNoteName,isAccidental,guitarNotes
 } from './music.js?v=5';
 import { PitchInput,hearNotes,quietInput } from './audio.js?v=6';
-import { createGuitarView } from './guitar.js?v=7';
+import { createGuitarView } from './guitar.js?v=8';
 import { parseChord,readChart,bassSongChart } from './charts.js?v=2';
 import { guitarVoicing,keyboardVoicing,placeNote } from './voicing.js?v=7';
 import { setUpSongPicker } from './song-picker.js?v=3';

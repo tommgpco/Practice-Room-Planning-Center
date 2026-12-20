@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { createFrettingHand } from './fretting-hand.js';
 import { paint,solid,stock,rod,ellipsoid,inset,extrude,polygon } from './instrument-mesh.js';
-import { buildBass } from './bass-model.js';
+import { buildBass } from './bass-model.js?v=2';
 import { basses } from './music.js?v=5';
 
 const nutX=-4.12, saddleX=3.72, scaleLength=saddleX-nutX;

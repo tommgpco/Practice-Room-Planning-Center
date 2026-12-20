@@ -117,13 +117,15 @@ function headOutline(jazz) {
 
 export function buildBass(scene,instrument) {
   const root=new THREE.Group();
+  // In the player's view, the lowest string is at the near edge of the fretboard.
+  root.scale.z=-1;
   scene.add(root);
   const count=instrument.strings.length,jazz=count===5;
   const stringZ=(index,x)=>(index-(count-1)/2)*((jazz ? .121 : .133)+(x-nutX)/scaleLength*.084);
   const halfWidth=x=>stringZ(count-1,x)+.069;
   const contact=(string,fret)=>{
     const x=fret>0?THREE.MathUtils.lerp(fretX(fret-1),fretX(fret),.76):nutX-.15;
-    return new THREE.Vector3(x,stringHeight,stringZ(string,Math.max(x,nutX)));
+    return root.localToWorld(new THREE.Vector3(x,stringHeight,stringZ(string,Math.max(x,nutX))));
   };
 
   const black=material('#1d1c21',.36);
