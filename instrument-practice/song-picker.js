@@ -1,5 +1,6 @@
 import { sampleSong } from './charts.js?v=4';
 import { setUpChordBuilder } from './chord-builder.js?v=2';
+import { decodeSongFile,downloadSongFile,songFileSizeLimit } from './song-files.js';
 
 export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConnect,onArrangementChanged}) {
   const get=id=>document.getElementById(id);
@@ -9,17 +10,33 @@ export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConn
   const more=get('song-more'),load=get('load-arrangement'),filter=get('song-filter');
   const connect=get('planning-connect'),disconnect=get('planning-disconnect');
   const pasteTitle=get('paste-title'),pasteChart=get('paste-chart'),pasteDetails=get('chart-paste');
+  const songFile=get('song-file'),exportSong=get('export-song'),fileStatus=get('song-file-status');
   setUpChordBuilder(pasteChart);
   const songs=new Map();
   const arrangements=new Map();
   let nextOffset=0,loadingSongs=false,initialized=false;
   let selectionVersion=0,loadVersion=0,connectionVersion=0;
-  let pasteContext=null,usingPlanningCenter=false,testCatalog=false;
+  let pasteContext=null,customSong=null,usingPlanningCenter=false,testCatalog=false;
 
   function status(message,failed=false) {
     const line=get('planning-status');
     line.textContent=message;
     line.dataset.error=String(failed);
+  }
+
+  function useSong(song,source) {
+    if(!selectSong(song))return false;
+    usingPlanningCenter=source==='planning-center';
+    customSong=source==='custom'?song:null;
+    exportSong.hidden=!customSong;
+    fileStatus.textContent='';
+    return true;
+  }
+
+  function cancelCatalogLoad() {
+    ++selectionVersion;
+    ++loadVersion;
+    load.disabled=!arrangeSelect.value;
   }
 
   async function request(path) {
@@ -66,8 +83,7 @@ export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConn
       pasteChart.value='';
       pasteTitle.value='';
     }
-    if(usingPlanningCenter)selectSong(null);
-    usingPlanningCenter=false;
+    if(usingPlanningCenter)useSong(null);
     connect.disabled=false;
     connect.hidden=false;
     disconnect.hidden=true;
@@ -172,8 +188,7 @@ export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConn
   }
 
   function openPaste(song) {
-    if(usingPlanningCenter)selectSong(null);
-    usingPlanningCenter=false;
+    if(usingPlanningCenter)useSong(null);
     pasteContext=song;
     pasteTitle.value=song.title;
     pasteChart.value=song.chart??'';
@@ -194,8 +209,7 @@ export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConn
       if(!song.chart?.trim()){
         openPaste(song);
         status('This arrangement has no editable chord chart. Paste chord text from its chart to practice it.');
-      } else if(selectSong(song)){
-        usingPlanningCenter=true;
+      } else if(useSong(song,'planning-center')){
         pasteDetails.open=false;
         status('');
       } else {
@@ -206,6 +220,28 @@ export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConn
       if(version===loadVersion)status(error.message,true);
     } finally {
       if(version===loadVersion)load.disabled=!arrangeSelect.value;
+    }
+  }
+
+  async function openSongFile(file) {
+    cancelCatalogLoad();
+    const version=loadVersion;
+    fileStatus.textContent='';
+    status('');
+    try {
+      if(file.size>songFileSizeLimit)throw new Error('This song file is too large.');
+      const text=await file.text();
+      if(version!==loadVersion)return;
+
+      const song=decodeSongFile(text);
+      if(!useSong(song,'custom'))throw new Error('This song file has no named chords to practice.');
+      pasteContext=null;
+      pasteTitle.value=song.title;
+      pasteChart.value=song.chart;
+      pasteDetails.open=false;
+      onArrangementChanged(null);
+    } catch(error) {
+      if(version===loadVersion)fileStatus.textContent=error.message;
     }
   }
 
@@ -224,22 +260,25 @@ export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConn
   });
   more.addEventListener('click',()=>void fetchSongs());
   load.addEventListener('click',()=>void loadChart());
+  get('open-song-file').addEventListener('click',()=>songFile.click());
+  songFile.addEventListener('change',()=>{
+    const file=songFile.files[0];
+    songFile.value='';
+    if(file)void openSongFile(file);
+  });
+  exportSong.addEventListener('click',()=>{
+    if(customSong)downloadSongFile(customSong);
+  });
   get('sample-song').addEventListener('click',()=>{
-    ++selectionVersion;
-    ++loadVersion;
-    load.disabled=!arrangeSelect.value;
-    usingPlanningCenter=false;
+    cancelCatalogLoad();
     onArrangementChanged(null);
-    selectSong(sampleSong);
+    useSong(sampleSong);
     status('');
   });
   get('clear-song').addEventListener('click',()=>{
-    ++selectionVersion;
-    ++loadVersion;
-    load.disabled=!arrangeSelect.value;
-    usingPlanningCenter=false;
+    cancelCatalogLoad();
     onArrangementChanged(null);
-    selectSong(null);
+    useSong(null);
     status('');
   });
   get('load-paste').addEventListener('click',()=>{
@@ -247,14 +286,11 @@ export function setUpSongPicker(selectSong,onDisconnect,{connectionResult,onConn
     if(!chart){status('Enter a chord chart first.',true);return;}
     const title=pasteTitle.value.trim()||'Pasted chart';
     const original=title===pasteContext?.title?pasteContext:null;
-    if(!selectSong({...original,title,chart})){
+    if(!useSong({...original,title,chart},original?'planning-center':'custom')){
       status('Use named chords in brackets or put the chords on their own lines.',true);
       return;
     }
-    ++selectionVersion;
-    ++loadVersion;
-    load.disabled=!arrangeSelect.value;
-    usingPlanningCenter=Boolean(original);
+    cancelCatalogLoad();
     onArrangementChanged(original);
     status('');
     pasteDetails.open=false;

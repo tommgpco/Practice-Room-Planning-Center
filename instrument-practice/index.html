@@ -49,9 +49,12 @@
     <section id="song-panel" class="song-panel" aria-label="Song library" hidden>
       <div class="song-actions">
         <button class="control secondary" id="sample-song" type="button">Try a sample song</button>
+        <button class="control secondary" id="open-song-file" type="button">Open song file</button>
+        <input id="song-file" type="file" accept=".json,application/json" hidden>
         <button class="control secondary" id="planning-connect" type="button" disabled>Connect Planning Center</button>
         <button class="control secondary" id="planning-disconnect" type="button" hidden>Disconnect Planning Center</button>
       </div>
+      <p class="catalog-status" id="song-file-status" role="status" data-error="true"></p>
       <p class="catalog-status" id="planning-status" role="status"></p>
       <div class="planning-catalog" id="planning-catalog" hidden>
         <label>Find a song<input id="song-filter" type="search" placeholder="Filter loaded titles"></label>
@@ -82,6 +85,7 @@
         <div class="song-actions">
           <button class="control primary" id="start-song" type="button" disabled>Start full song</button>
           <button class="control secondary" id="song-review" type="button" hidden>Review chords</button>
+          <button class="control secondary" id="export-song" type="button" hidden>Export song</button>
           <button class="control secondary" id="clear-song" type="button">Clear song</button>
         </div>
       </div>
@@ -197,7 +201,7 @@
         'Open this page through GitHub Pages or a local web server. Setup steps are in the README.';
     }
   </script>
-  <script type="module" src="./main.js?v=14"></script>
+  <script type="module" src="./main.js?v=15"></script>
   <script type="module" src="./site-feedback.js"></script>
 </body>
 </html>

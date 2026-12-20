@@ -7,7 +7,7 @@ import { createGuitarView } from './guitar.js?v=9';
 import { parseChord,readChart,bassSongChart,transposeChordLabel } from './charts.js?v=5';
 import { arrangementCapos,capoSongChart } from './capo-presets.js?v=2';
 import { guitarVoicing,keyboardVoicing,placeNote } from './voicing.js?v=9';
-import { setUpSongPicker } from './song-picker.js?v=6';
+import { setUpSongPicker } from './song-picker.js?v=7';
 import { trackPractice } from './practice-activity.js?v=2';
 import { setUpAudioControls } from './audio-controls.js';
 import { LongTone,longToneSeconds,trumpetNotes,trumpetSongChart } from './trumpet.js?v=2';

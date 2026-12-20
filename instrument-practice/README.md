@@ -45,6 +45,8 @@ In **Long tones**, choose a note and select **Start long tone**. Hold the pitch 
 
 To make a song, open **Build or paste a chord chart**. Pick a root and chord type, then drag the **Add** tile into the chart or tap it to append the chord. You can also type or paste directly in the chart. Select **Use this chart** to practice it.
 
+Select **Export song** after loading your chart to download a Practice Room JSON file with its title and chord text. Keep the files together as your song library. In **Songs**, select **Open song file** and choose a file to practice it again. **Build or paste a chord chart** opens the restored text for editing. These controls work without signing in.
+
 **M** marks an inner string to mute. Touch it lightly with your fretting hand so it stays silent as you strum across it. **×** marks a string outside the strum to skip.
 
 Chords checked on keyboard apply to keyboard. Guitar checks apply to the selected tuning.
