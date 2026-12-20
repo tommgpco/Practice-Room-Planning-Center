@@ -53,6 +53,7 @@ let drawInstrument=null,drawTrumpet=null,stableFrames=0,previewUntil=0;
 let release=null,strumStarted=0;
 let message='',messageState='idle';
 let midiAccess=null;
+let midiNeedsNewNote=false;
 let songSerial=0;
 const heldMidi=new Set();
 const mouseKeys=new Set();
@@ -652,20 +653,26 @@ function onStrum(matches,level){
 
   const result=currentItem().label+' matched.';
   finishPractice(result);
-  if(playingSong())return;
-
-  const choices=lessonChoices();
-  const next=choices.findIndex((chord,index)=>index>state.index[state.mode]&&!chordComplete(chord,index));
-  const remaining=next>=0?next:choices.findIndex((chord,index)=>!chordComplete(chord,index));
-  if(remaining<0){say(result+' All practice chords checked.','correct');return;}
-
-  chooseStep(remaining);
-  if(!expectedPitches().length){say(result,'correct');return;}
+  if(!advancePracticeChord(result)||!expectedPitches().length)return;
   state.checking='notes';
   waitForRelease(level);
   askForNote(result+' ');
   syncDiagram();
   reflectControls();
+}
+
+function advancePracticeChord(result){
+  if(playingSong())return false;
+  const choices=lessonChoices();
+  const next=choices.findIndex((chord,index)=>index>state.index[state.mode]&&!chordComplete(chord,index));
+  const remaining=next>=0?next:choices.findIndex((chord,index)=>!chordComplete(chord,index));
+  if(remaining<0){
+    say(result+' All practice chords checked.','correct');
+    return false;
+  }
+  chooseStep(remaining);
+  say(result,'correct');
+  return true;
 }
 
 function chordComplete(chord,index){
@@ -716,7 +723,8 @@ function onPitch(hz,level) {
       input.listenForChord(targets.map(note=>note.midi));
       syncDiagram();
       promptStrum();
-    } else finishPractice(isChord()?'All notes matched. Try playing them together.':'Correct note.');
+    } else if(state.instrument==='piano')finishKeyboardTarget();
+    else finishPractice('Correct note.');
   } else {
     syncDiagram();
     askForNote();
@@ -839,14 +847,29 @@ async function playKeyboard(midi) {
   }
 }
 
+function finishKeyboardTarget(){
+  if(!isChord()){
+    finishPractice('Correct note.');
+    return;
+  }
+  const result=currentItem().label+' matched.';
+  // Held MIDI keys from this chord cannot check the next one on release alone.
+  midiNeedsNewNote=heldMidi.size>0;
+  finishPractice(result);
+  advancePracticeChord(result);
+}
+
 function markKeyboard(midi){
   const targets=pianoTargets();
   if(!targets.length)return;
   if(state.checking)stopCheck();
   if(targets.includes(midi)){
     state.matched.add(midi);
-    if(targets.every(value=>state.matched.has(value)))finishPractice(isChord()?'Chord matched.':'Correct note.');
-    else say(noteName(midi)+' matched. Play the remaining highlighted keys.','correct');
+    if(targets.every(value=>state.matched.has(value))){
+      finishKeyboardTarget();
+      return;
+    }
+    say(noteName(midi)+' matched. Play the remaining highlighted keys.','correct');
   } else say('Played '+noteName(midi)+'. Try a highlighted key.');
   reflectControls();
   syncDiagram();
@@ -858,7 +881,7 @@ function checkHeldChord(){
   if(!target.length){syncKeys();return;}
   state.matched=new Set(target.filter(note=>heldMidi.has(note)));
   if(heldMidi.size===target.length&&state.matched.size===target.length){
-    finishPractice('Chord matched on MIDI.');
+    finishKeyboardTarget();
   } else {
     const extra=[...heldMidi].find(note=>!target.includes(note));
     say(extra===undefined?'Hold the highlighted keys together.':'Release '+noteName(extra)+' and hold the highlighted keys.');
@@ -872,11 +895,14 @@ function readMidi(event) {
   const kind=status&0xf0;
   const releasing=kind===0x80||(kind===0x90&&!velocity);
   if(releasing)heldMidi.delete(midi);
-  else if(kind===0x90)heldMidi.add(midi);
+  else if(kind===0x90){
+    if(!heldMidi.has(midi))midiNeedsNewNote=false;
+    heldMidi.add(midi);
+  }
   else return;
   if(state.instrument!=='piano')return;
   if(!releasing)activity.touch();
-  if(isChord()&&(!releasing||!state.completed.has(progressKey())))checkHeldChord();
+  if(isChord()&&!midiNeedsNewNote)checkHeldChord();
   else if(state.mode==='notes'&&!releasing)markKeyboard(midi);
   else syncKeys();
 }
@@ -884,6 +910,7 @@ function readMidi(event) {
 function midiPortsChanged() {
   for(const port of midiAccess?.inputs.values()??[])port.onmidimessage=readMidi;
   heldMidi.clear();
+  midiNeedsNewNote=false;
   say(midiReady()?'MIDI keyboard connected. Play the highlighted notes.':'Plug in a MIDI keyboard to continue.');
   reflectControls();
   syncKeys();
@@ -895,6 +922,7 @@ async function toggleMidi(){
     midiAccess.onstatechange=null;
     midiAccess=null;
     heldMidi.clear();
+    midiNeedsNewNote=false;
     get('midi').textContent='Connect MIDI';
     say(idleText());
     syncKeys();

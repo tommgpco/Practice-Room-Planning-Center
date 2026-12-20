@@ -18,6 +18,10 @@ Select **Acoustic guitar** and set **Capo** to the fret where you placed it, fro
 
 In **Chords**, a G shape at capo 2 sounds as A. In **Songs**, the chart stays in its written key and Practice Room selects the shape you need. For example, a chart chord of D at capo 2 shows a C shape. Guitar progress is tracked for the selected tuning and capo position.
 
+For multiple capo versions in Planning Center, save one **Lyrics & Chords** chart in the sounding key. On that key's **Capos** settings, add the guitar shape keys. For a song in D, use C shapes for capo 2 and G shapes for capo 7. Load the D chart in Practice Room and select the fret with the **Capo** control. Bass and keyboard use the concert chords. [Planning Center key settings](https://help.planningcenter.com/en/139429-add-or-edit-a-key.html)
+
+For the Services integration, `GET /services/v2/songs/{song_id}/arrangements/{arrangement_id}?include=keys` returns the arrangement's `chord_chart` and `chord_chart_key` with its associated keys. The matching key's `alternate_keys` contains the saved capo names and shape keys. The capo fret is the number of semitones from the shape key up to the concert key. Shift the chart's chord roots and slash basses down by that fret count to find the guitar shapes. [Arrangement API](https://api.planningcenteronline.com/docs/apps/services/versions/2018-11-01/vertices/arrangement) · [Key API](https://api.planningcenteronline.com/docs/apps/services/versions/2018-11-01/vertices/key)
+
 ## Test a USB instrument cable
 
 1. Connect a ¼-inch USB audio cable or interface and set the instrument's volume up. Look for the USB device in your operating system's sound input settings. A guitar or bass cable such as the Rocksmith Real Tone Cable provides USB audio. See [Ubisoft's cable setup](https://www.ubisoft.com/en-gb/help/rocksmith-plus/gameplay/article/connecting-the-real-tone-cable-to-rocksmith/000103852).
@@ -34,7 +38,7 @@ In **Long tones**, choose a note and select **Start long tone**. Hold the pitch 
 ## Test the song flow
 
 1. Open **Songs → Try a sample song**.
-2. On guitar, select **Check strings** and pluck the prompted strings separately. Briefly mute the strings, then strum the whole chord and let it ring. A matched strum completes the chord and moves to the next chord to learn. On keyboard, play the highlighted notes using the screen, microphone, or a connected MIDI keyboard.
+2. On guitar, select **Check strings** and pluck the prompted strings separately. Briefly mute the strings, then strum the whole chord and let it ring. A matched strum completes the chord and moves to the next chord to learn. On keyboard, play the highlighted notes using the screen, microphone, or a connected MIDI keyboard. A matched keyboard chord advances to the next chord to learn.
 3. On bass, check the required single notes. Each chord provides its root, and a slash chord uses the note after the slash. For example, D/F♯ uses F♯. With a song loaded, **Notes** shows those same targets and shares their checks with **Songs**. Select **Clear song** to return to all bass notes.
 4. On B♭ trumpet, check the written notes for the chart's chord roots. A concert G chord gives you written A4. The guide shows which valves to press and **Hear note** plays the concert pitch. [Yamaha trumpet fingering chart](https://www.yamaha.com/en/musical_instrument_guide/trumpet/play/play002.html)
 5. After checking the required notes or chords, select **Start full song**. Follow the progression with **Next note** on bass and trumpet or **Next chord** on guitar and keyboard.
