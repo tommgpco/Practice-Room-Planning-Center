@@ -55,8 +55,9 @@ test('a strum requires every note of the chord in the same audio frame', () => {
 test('the strum check ignores expected harmonics and rejects a loud unrelated pitch or steady noise', () => {
   const detect = makeStrumDetector(gMajor, binWidth);
   const complete = spectrumWithPitches(gMajor);
+  const thirdHarmonicOfLowG = 62;
 
-  assert.equal(detect(spectrumWithPitches([...gMajor, 79])), true);
+  assert.equal(detect(spectrumWithPitches([...gMajor, thirdHarmonicOfLowG])), true);
   assert.equal(detect(spectrumWithPitches([...gMajor, 60])), false);
   assert.equal(detect(complete, complete), false);
 });
